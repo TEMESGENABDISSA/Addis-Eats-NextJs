@@ -86,5 +86,13 @@ export class InMemoryUserRepository implements UserRepository {
       restaurantId: 1,
     };
     this.users.set(restaurantUser.id, restaurantUser);
+
+    const customer2User: User = {
+      id: this.nextId++,
+      email: "customer2@addiseats.et",
+      passwordHash: "$argon2id$v=19$m=65536,t=3,p=4$LhTNYp46m77pIAUbQNZW7A$Lu8t+4lfWeece7dRLnNoyEI2JnK+lQGmi4w6zfnmQkk",
+      roles: ["customer"],
+    };
+    this.users.set(customer2User.id, customer2User);
   }
 }

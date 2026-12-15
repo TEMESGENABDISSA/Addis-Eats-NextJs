@@ -28,9 +28,9 @@ export class OrdersService {
   findAll(q: FindOrdersQuery, userId?: number, userRoles?: string[]): Page<Order> {
     let rows = this.repo.all();
 
-    // Filter by user ID if provided and not staff
+    // Non-staff callers see orders they placed or that are assigned to them
     if (userId && !userRoles?.includes("staff")) {
-      rows = rows.filter((o) => o.customerId === userId);
+      rows = rows.filter((o) => o.customerId === userId || o.courierId === userId);
     }
 
     // Filter

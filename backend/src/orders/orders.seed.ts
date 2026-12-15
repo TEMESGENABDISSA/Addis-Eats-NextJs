@@ -34,7 +34,7 @@ export const SEED: Order[] = [
   },
   {
     id: 4,
-    customerId: 2, // customer
+    customerId: 5, // customer2
     courierId: 3, // courier
     customerName: "Dawit",
     area: "Piassa",
@@ -75,7 +75,7 @@ export const SEED: Order[] = [
   },
   {
     id: 8,
-    customerId: 2, // customer
+    customerId: 5, // customer2
     courierId: 3, // courier
     customerName: "Yosef",
     area: "Piassa",
@@ -117,7 +117,7 @@ export const SEED: Order[] = [
   },
   {
     id: 12,
-    customerId: 2, // customer
+    customerId: 5, // customer2
     customerName: "Kaleb",
     area: "Piassa",
     status: "PREPARING",
