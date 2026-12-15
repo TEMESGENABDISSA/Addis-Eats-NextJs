@@ -47,8 +47,9 @@ export class RestaurantsService {
   create(dto: CreateRestaurantDto): Restaurant {
     const id = Math.max(0, ...this.repo.all().map((r) => r.id)) + 1;
     const restaurant: Restaurant = {
-      ...dto,
       id,
+      name: dto.name,
+      area: dto.area,
       isOpen: dto.isOpen ?? true,
     };
     return this.repo.save(restaurant);

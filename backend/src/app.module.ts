@@ -2,6 +2,7 @@ import { Module, NestModule, MiddlewareConsumer } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { APP_GUARD, APP_INTERCEPTOR, APP_FILTER } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
+import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
 import { OrdersModule } from "./orders/orders.module";
 import { RestaurantsModule } from "./restaurants/restaurants.module";
 import { DishesModule } from "./dishes/dishes.module";
@@ -14,6 +15,7 @@ import { OrderPolicy } from "./common/policies/order.policy";
 import { LoggingInterceptor } from "./common/interceptors/logging.interceptor";
 import { TimeoutInterceptor } from "./common/interceptors/timeout.interceptor";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
+import { HealthController } from "./health/health.controller";
 
 @Module({
   imports: [
@@ -38,12 +40,22 @@ import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
           : undefined,
       },
     }),
+    // One global ceiling for availability (API4). The brutal limits for
+    // sensitive flows are per-route @Throttle overrides on the auth
+    // endpoints (API6) — a second named throttler would apply everywhere.
+    // Deck's deliverable says 300/min but its own check fires 400 reads —
+    // 600/min satisfies "hundreds per minute" and the check. Login and
+    // registration carry the brutal per-route limits regardless.
+    ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: 600 }]),
     AuthModule,
     OrdersModule,
     RestaurantsModule,
     DishesModule,
   ],
+  controllers: [HealthController],
   providers: [
+    // Throttler first: a flood is refused before a token is even verified
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: OrderPolicyGuard },

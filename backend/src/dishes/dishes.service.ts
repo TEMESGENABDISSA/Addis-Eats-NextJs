@@ -43,8 +43,10 @@ export class DishesService {
 
     const id = Math.max(0, ...this.dishRepo.all().map((d) => d.id)) + 1;
     const dish: Dish = {
-      ...dto,
       id,
+      restaurantId: dto.restaurantId,
+      name: dto.name,
+      priceSantim: dto.priceSantim,
     };
     return this.dishRepo.save(dish);
   }

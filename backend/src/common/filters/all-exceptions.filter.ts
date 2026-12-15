@@ -49,7 +49,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
       };
     }
 
-    // 2 - your domain errors
+    // 2 - middleware errors (body-parser etc.) carry a status but are
+    // not HttpExceptions — e.g. entity.too.large must answer 413, not 500
+    const middlewareStatus = (e as { status?: number })?.status;
+    if (typeof middlewareStatus === "number" && middlewareStatus >= 400 && middlewareStatus < 500) {
+      return {
+        status: middlewareStatus,
+        message: middlewareStatus === 413 ? "Payload too large" : "Bad request",
+      };
+    }
+
+    // 3 - your domain errors
     if (e instanceof OrderNotFoundError) {
       return { status: 404, message: e.message };
     }
@@ -63,7 +73,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return { status: 409, message: e.message };
     }
 
-    // 3 - anything else is yours, and the client learns nothing
+    // 4 - anything else is yours, and the client learns nothing
     return { status: 500, message: "Internal server error" };
   }
 }
