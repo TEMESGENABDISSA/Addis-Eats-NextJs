@@ -8,6 +8,7 @@ export interface UserRepository {
   findByEmail(email: string): User | undefined;
   create(user: Omit<User, "id">): User;
   setRefreshHash(userId: number, hash: string): void;
+  clearRefreshHash(userId: number): void;
 }
 
 export class InMemoryUserRepository implements UserRepository {
@@ -44,12 +45,19 @@ export class InMemoryUserRepository implements UserRepository {
     }
   }
 
+  clearRefreshHash(userId: number): void {
+    const user = this.users.get(userId);
+    if (user) {
+      user.refreshHash = undefined;
+    }
+  }
+
   private seed(): void {
-    // Seed with users for all roles
+    // Seed users for all roles; seed password for all of them is "password123"
     const staffUser: User = {
       id: this.nextId++,
       email: "staff@addiseats.et",
-      passwordHash: "$argon2id$v=19$m=65536,t=3,p=2$someHashForTesting", // Will be replaced by actual hash
+      passwordHash: "$argon2id$v=19$m=65536,t=3,p=4$mT3LxYevU7NbvHUWZz6UNQ$LGn6ZaITmwL8rLEWs267kfBpmKO0Oiwx3clK2hmfdoU",
       roles: ["staff"],
     };
     this.users.set(staffUser.id, staffUser);
@@ -57,7 +65,7 @@ export class InMemoryUserRepository implements UserRepository {
     const customerUser: User = {
       id: this.nextId++,
       email: "customer@addiseats.et",
-      passwordHash: "$argon2id$v=19$m=65536,t=3,p=2$someHashForTesting",
+      passwordHash: "$argon2id$v=19$m=65536,t=3,p=4$UgNU2Ciwr4z1h+JPJSodrQ$i5lwT+AmT/D6wo2qtCeT5lCYyICpDLEhS+NPMLQvc2Y",
       roles: ["customer"],
     };
     this.users.set(customerUser.id, customerUser);
@@ -65,7 +73,7 @@ export class InMemoryUserRepository implements UserRepository {
     const courierUser: User = {
       id: this.nextId++,
       email: "courier@addiseats.et",
-      passwordHash: "$argon2id$v=19$m=65536,t=3,p=2$someHashForTesting",
+      passwordHash: "$argon2id$v=19$m=65536,t=3,p=4$5GzShoFPyIi7ovLl0B8PXA$Mlla2Kk0cxzOAh1akCBL3ddIkqDN8HiKT8oHJ8ncD4g",
       roles: ["courier"],
     };
     this.users.set(courierUser.id, courierUser);
@@ -73,7 +81,7 @@ export class InMemoryUserRepository implements UserRepository {
     const restaurantUser: User = {
       id: this.nextId++,
       email: "restaurant@addiseats.et",
-      passwordHash: "$argon2id$v=19$m=65536,t=3,p=2$someHashForTesting",
+      passwordHash: "$argon2id$v=19$m=65536,t=3,p=4$LhTNYp46m77pIAUbQNZW7A$Lu8t+4lfWeece7dRLnNoyEI2JnK+lQGmi4w6zfnmQkk",
       roles: ["restaurant"],
       restaurantId: 1,
     };

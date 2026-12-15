@@ -47,8 +47,18 @@ export class AuthService {
     return this.issueTokens(user);
   }
 
-  async refresh(userId: number, refreshToken: string): Promise<TokenPairDto> {
-    const user = await this.users.findById(userId);
+  async refresh(refreshToken: string): Promise<TokenPairDto> {
+    let payload: { sub?: number };
+    try {
+      payload = await this.jwt.verifyAsync<{ sub?: number }>(refreshToken, {
+        secret: this.config.getOrThrow("JWT_REFRESH_SECRET"),
+        issuer: "addis-eats",
+      });
+    } catch {
+      throw new UnauthorizedException("Invalid refresh token");
+    }
+
+    const user = payload.sub ? await this.users.findById(payload.sub) : undefined;
     if (!user || !user.refreshHash) {
       throw new UnauthorizedException("Invalid refresh token");
     }
@@ -89,5 +99,10 @@ export class AuthService {
     this.users.setRefreshHash(user.id, refreshHash);
 
     return { accessToken, refreshToken };
+  }
+
+  logout(userId: number): { message: string } {
+    this.users.clearRefreshHash(userId);
+    return { message: "Logged out" };
   }
 }

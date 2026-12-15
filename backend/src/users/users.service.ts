@@ -21,4 +21,8 @@ export class UsersService {
   setRefreshHash(userId: number, hash: string): void {
     this.repo.setRefreshHash(userId, hash);
   }
+
+  clearRefreshHash(userId: number): void {
+    this.repo.clearRefreshHash(userId);
+  }
 }

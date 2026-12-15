@@ -36,9 +36,15 @@ export class AuthController {
   @ApiResponse({ status: 200, description: "Tokens refreshed successfully" })
   @ApiResponse({ status: 401, description: "Invalid refresh token" })
   async refresh(@Body() body: { refreshToken: string }) {
-    // Decode userId from refresh token (simplified - in production, verify properly)
-    const payload = JSON.parse(Buffer.from(body.refreshToken.split(".")[1], "base64url").toString());
-    return this.authService.refresh(payload.sub, body.refreshToken);
+    return this.authService.refresh(body.refreshToken);
+  }
+
+  @Post("logout")
+  @ApiOperation({ summary: "Log out - revokes the refresh token" })
+  @ApiResponse({ status: 200, description: "Logged out" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  async logout(@Req() req: any) {
+    return this.authService.logout(req.user.id);
   }
 
   @Get("me")
