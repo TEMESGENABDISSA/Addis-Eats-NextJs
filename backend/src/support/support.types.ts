@@ -20,6 +20,5 @@ export interface SupportMessage {
   createdAt: string;
 }
 
-export const SUPPORT_EVENTS = {
-  messageCreated: "support.message.created",
-} as const;
+// No events: triage is a queue job since Day 68 — nothing emits
+// in-process events from this module.

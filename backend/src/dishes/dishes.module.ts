@@ -19,6 +19,8 @@ import { StorageModule } from "../storage/storage.module";
       useClass: InMemoryRestaurantRepository,
     },
   ],
-  exports: [DishesService],
+  // DISH_REPOSITORY exported for the orphan sweep (JobsModule) — it must
+  // read the same instance DishesService writes images to.
+  exports: [DishesService, DISH_REPOSITORY],
 })
 export class DishesModule {}

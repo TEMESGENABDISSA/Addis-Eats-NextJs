@@ -1,4 +1,6 @@
 import { Injectable, Inject } from "@nestjs/common";
+import { InjectQueue } from "@nestjs/bullmq";
+import { Queue } from "bullmq";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
 import { Order, Area, OrderStatus } from "./order.types";
 import { OrderNotFoundError, InvalidTransitionError } from "./order.errors";
@@ -7,6 +9,8 @@ import { FindOrdersQuery } from "./dto/find-orders.query";
 import { Page } from "../common/page";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import { ORDER_EVENTS } from "../common/events";
+import { QUEUES } from "../common/queues";
+import { NotificationsService } from "../notifications/notifications.service";
 
 // Status transition table - defines allowed state changes
 const ALLOWED_TRANSITIONS: Record<
@@ -26,6 +30,8 @@ export class OrdersService {
     @Inject(ORDER_REPOSITORY) private readonly repo: OrderRepository,
     @InjectPinoLogger() private readonly logger: PinoLogger,
     private readonly events: EventEmitter2,
+    @InjectQueue(QUEUES.notifications) private readonly queue: Queue,
+    private readonly notifications: NotificationsService,
   ) {}
 
   findAll(q: FindOrdersQuery, userId?: number, userRoles?: string[]): Page<Order> {
@@ -68,7 +74,7 @@ export class OrdersService {
     return order;
   }
 
-  updateStatus(id: number, status: OrderStatus): Order {
+  async updateStatus(id: number, status: OrderStatus): Promise<Order> {
     const order = this.findOne(id); // throws 404 if not found
 
     // Check if transition is allowed
@@ -80,6 +86,7 @@ export class OrdersService {
     const updated = { ...order, status };
     const saved = this.repo.save(updated);
     this.events.emit(ORDER_EVENTS.statusChanged, saved);
+    await this.enqueueNotification("order-status-changed", saved, status);
     return saved;
   }
 
@@ -98,7 +105,7 @@ export class OrdersService {
     };
   }
 
-  create(orderData: Omit<Order, "id" | "status">): Order {
+  async create(orderData: Omit<Order, "id" | "status">): Promise<Order> {
     const order: Order = {
       ...orderData,
       id: 0, // Will be assigned by repository
@@ -107,6 +114,41 @@ export class OrdersService {
     const saved = this.repo.save(order);
     this.logger.info({ orderId: saved.id, area: saved.area }, "Order created");
     this.events.emit(ORDER_EVENTS.placed, saved);
+    await this.enqueueNotification("order-confirmed", saved);
     return saved;
+  }
+
+  // Day 68 decision, written down: a queue outage must NOT fail order
+  // placement — losing a confirmation email is bad, refusing a customer's
+  // order because Redis is down is worse. So queue.add is awaited (a
+  // Redis write is ~1ms and its failure is now observable) but a failure
+  // falls back to Day 65's direct send rather than propagating.
+  private async enqueueNotification(
+    job: "order-confirmed" | "order-status-changed",
+    order: Order,
+    status?: OrderStatus,
+  ): Promise<void> {
+    // BullMQ rejects ":" in custom job ids — "-" separates the parts.
+    const jobId =
+      job === "order-confirmed"
+        ? `order-confirmed-${order.id}`
+        : `order-status-${order.id}-${status}`;
+    try {
+      await this.queue.add(
+        job,
+        { orderId: order.id, status },
+        { jobId },
+      );
+    } catch (e) {
+      this.logger.error(
+        { err: e, jobId },
+        "Queue unavailable — sending notification directly",
+      );
+      if (job === "order-confirmed") {
+        await this.notifications.sendOrderConfirmation(order);
+      } else {
+        await this.notifications.sendOrderStatusChanged(order, status);
+      }
+    }
   }
 }

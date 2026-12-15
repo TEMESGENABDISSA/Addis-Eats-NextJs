@@ -1,12 +1,15 @@
 import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
 import { ConfigModule, ConfigService } from "@nestjs/config";
+import { BullModule } from "@nestjs/bullmq";
 import { OrdersController } from "./orders.controller";
 import { OrdersService } from "./orders.service";
 import { OrdersGateway } from "./orders.gateway";
 import { InMemoryOrderRepository, ORDER_REPOSITORY } from "./order.repository";
 import { WsAuthService } from "../common/ws/ws-auth.service";
 import { OrderPolicy } from "../common/policies/order.policy";
+import { QUEUES } from "../common/queues";
+import { NotificationsModule } from "../notifications/notifications.module";
 
 @Module({
   imports: [
@@ -19,6 +22,11 @@ import { OrderPolicy } from "../common/policies/order.policy";
         secret: config.getOrThrow("JWT_ACCESS_SECRET"),
       }),
     }),
+    // Producer side of the notifications queue. NotificationsModule is
+    // imported only for the queue-outage fallback send — acyclic:
+    // notifications knows orders by payload, never by import.
+    BullModule.registerQueue({ name: QUEUES.notifications }),
+    NotificationsModule,
   ],
   controllers: [OrdersController],
   providers: [

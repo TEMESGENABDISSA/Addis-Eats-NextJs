@@ -1,6 +1,4 @@
 import { Injectable, Inject } from "@nestjs/common";
-import { OnEvent } from "@nestjs/event-emitter";
-import { ORDER_EVENTS } from "../common/events";
 import { ConfigService } from "@nestjs/config";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
 import { Order, OrderStatus } from "../orders/order.types";
@@ -59,20 +57,20 @@ export class NotificationsService {
     @InjectPinoLogger() private readonly logger: PinoLogger,
   ) {}
 
-  // Listens to the same facts the gateway does — the service that knows
-  // what happened emits an event and forgets; mail and sockets are two
-  // listeners, and adding SMS later changes nothing here.
-  @OnEvent(ORDER_EVENTS.placed)
-  orderPlaced(order: Order): void {
-    void this.deliver(`order-confirmed:${order.id}`, () =>
+  // Called by the notifications worker (Day 68) — and by OrdersService's
+  // fallback path when Redis is unreachable. The `sent` set is the
+  // idempotency mark: at-least-once delivery means a job can run twice,
+  // and the second run must send nothing.
+  async sendOrderConfirmation(order: Order): Promise<void> {
+    await this.deliver(`order-confirmed:${order.id}`, () =>
       this.composeConfirmation(order),
     );
   }
 
-  @OnEvent(ORDER_EVENTS.statusChanged)
-  orderStatusChanged(order: Order): void {
-    void this.deliver(`order-status:${order.id}:${order.status}`, () =>
-      this.composeStatusChanged(order),
+  async sendOrderStatusChanged(order: Order, status?: OrderStatus): Promise<void> {
+    const effective = status ?? order.status;
+    await this.deliver(`order-status:${order.id}:${effective}`, () =>
+      this.composeStatusChanged(order, effective),
     );
   }
 
@@ -91,9 +89,11 @@ export class NotificationsService {
         "Notification sent",
       );
     } catch (e) {
-      // The order succeeded; the email may not have. Day 68's queue is
-      // what turns this log line into a retry.
+      // Should not happen now that sends run inside a queue job — the
+      // throw is what BullMQ retries on. Logged anyway: a job that
+      // exhausts its attempts lands in the failed set for a human.
       this.logger.error({ err: e, key }, "Notification send failed");
+      throw e;
     }
   }
 
@@ -146,11 +146,11 @@ export class NotificationsService {
     };
   }
 
-  private composeStatusChanged(order: Order): ComposedMail | null {
+  private composeStatusChanged(order: Order, status: OrderStatus): ComposedMail | null {
     const to = this.recipientFor(order);
     if (!to) return null;
 
-    const copy = STATUS_COPY[order.status];
+    const copy = STATUS_COPY[status];
     const data = { ...this.contextFor(order), ...copy };
 
     return {

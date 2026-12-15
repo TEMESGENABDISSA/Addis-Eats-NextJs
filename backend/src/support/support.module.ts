@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
+import { BullModule } from "@nestjs/bullmq";
 import { AiModule } from "../ai/ai.module";
+import { QUEUES } from "../common/queues";
 import { SupportController } from "./support.controller";
 import { SupportService } from "./support.service";
 import {
@@ -8,7 +10,7 @@ import {
 } from "./support.repository";
 
 @Module({
-  imports: [AiModule],
+  imports: [AiModule, BullModule.registerQueue({ name: QUEUES.ai })],
   controllers: [SupportController],
   providers: [
     SupportService,
@@ -17,5 +19,7 @@ import {
       useClass: InMemorySupportMessageRepository,
     },
   ],
+  // Exported for the ai-queue worker in JobsModule.
+  exports: [SupportService],
 })
 export class SupportModule {}

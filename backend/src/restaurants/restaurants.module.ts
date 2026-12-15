@@ -16,6 +16,7 @@ import { StorageModule } from "../storage/storage.module";
       useClass: InMemoryRestaurantRepository,
     },
   ],
-  exports: [RestaurantsService],
+  // RESTAURANT_REPOSITORY exported for the orphan sweep (JobsModule).
+  exports: [RestaurantsService, RESTAURANT_REPOSITORY],
 })
 export class RestaurantsModule {}

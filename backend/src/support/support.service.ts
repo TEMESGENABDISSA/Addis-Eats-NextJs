@@ -1,15 +1,16 @@
 import { Injectable, Inject } from "@nestjs/common";
-import { EventEmitter2, OnEvent } from "@nestjs/event-emitter";
+import { InjectQueue } from "@nestjs/bullmq";
+import { Queue } from "bullmq";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { AI, AiService } from "../ai/ai.interface";
 import { loadPrompt } from "../ai/prompts";
+import { QUEUES } from "../common/queues";
 import {
   SupportMessage,
   SupportCategory,
   Urgency,
-  SUPPORT_EVENTS,
 } from "./support.types";
 import {
   SupportMessageRepository,
@@ -40,20 +41,34 @@ export class SupportService {
     @Inject(SUPPORT_MESSAGE_REPOSITORY)
     private readonly repo: SupportMessageRepository,
     @Inject(AI) private readonly ai: AiService,
-    private readonly events: EventEmitter2,
+    @InjectQueue(QUEUES.ai) private readonly queue: Queue,
     @InjectPinoLogger() private readonly logger: PinoLogger,
   ) {}
 
   // 201 immediately — the model call is two seconds of somebody else's
-  // computer and must never sit on the request path.
-  create(dto: CreateSupportMessageDto): SupportMessage {
+  // computer and must never sit on the request path. Day 68: the enqueue
+  // is a ~1ms Redis write we await; if Redis is down we fall back to the
+  // old fire-and-forget classify rather than lose the message's triage.
+  async create(dto: CreateSupportMessageDto): Promise<SupportMessage> {
     const saved = this.repo.save({
       id: 0,
       text: dto.text,
       status: "pending",
       createdAt: new Date().toISOString(),
     });
-    this.events.emit(SUPPORT_EVENTS.messageCreated, saved);
+    try {
+      await this.queue.add(
+        "triage-support-message",
+        { messageId: saved.id },
+        { jobId: `triage-${saved.id}` }, // BullMQ rejects ":" in job ids
+      );
+    } catch (e) {
+      this.logger.error(
+        { err: e, messageId: saved.id },
+        "Queue unavailable — triaging inline",
+      );
+      void this.classify(saved);
+    }
     return saved;
   }
 
@@ -61,7 +76,17 @@ export class SupportService {
     return this.repo.all();
   }
 
-  @OnEvent(SUPPORT_EVENTS.messageCreated)
+  // Entry point for the ai-queue worker: jobs carry an id, never the
+  // message — the record may have changed since the job was enqueued.
+  async classifyById(id: number): Promise<void> {
+    const message = this.repo.byId(id);
+    if (!message) {
+      this.logger.warn({ messageId: id }, "Triage job for missing message");
+      return;
+    }
+    await this.classify(message);
+  }
+
   async classify(message: SupportMessage): Promise<void> {
     const started = Date.now();
     try {

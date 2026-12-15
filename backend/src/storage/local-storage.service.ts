@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { mkdir, writeFile, unlink } from "node:fs/promises";
-import { dirname, join, resolve, sep } from "node:path";
+import { mkdir, writeFile, unlink, readdir } from "node:fs/promises";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { StorageService } from "./storage.interface";
 
 @Injectable()
@@ -34,5 +34,22 @@ export class LocalStorageService implements StorageService {
 
   urlFor(key: string): string {
     return `/static/${key}`;
+  }
+
+  async list(): Promise<string[]> {
+    const out: string[] = [];
+    const walk = async (dir: string): Promise<void> => {
+      for (const entry of await readdir(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          await walk(full);
+        } else {
+          out.push(relative(this.root, full).split(sep).join("/"));
+        }
+      }
+    };
+    // A missing root means nothing was ever uploaded — not an error.
+    await walk(this.root).catch(() => {});
+    return out;
   }
 }

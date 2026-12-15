@@ -8,6 +8,11 @@ import { AppModule } from "./app.module";
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  // SIGTERM/SIGINT run onModuleDestroy/onApplicationShutdown — BullMQ
+  // stops taking jobs, finishes the ones in flight, closes Redis.
+  // Without this a deploy kills a worker mid-job.
+  app.enableShutdownHooks();
+
   // Security headers (helmet). CSP is tuned for a JSON API that also
   // serves Swagger UI in non-production (inline bootstrap script).
   app.use(

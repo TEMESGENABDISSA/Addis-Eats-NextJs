@@ -40,7 +40,7 @@ export class OrdersController {
   @ApiResponse({ status: 200, description: "Status updated successfully" })
   @ApiResponse({ status: 404, description: "Order not found" })
   @ApiResponse({ status: 409, description: "Invalid status transition" })
-  updateStatus(
+  async updateStatus(
     @Param("id", ParseIntPipe) id: number,
     @Body() dto: UpdateStatusDto,
   ) {
@@ -63,9 +63,9 @@ export class OrdersController {
   @ApiResponse({ status: 400, description: "Validation failed" })
   @HttpCode(201)
   @Header("Cache-Control", "no-store")
-  create(@Body() dto: CreateOrderDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  async create(@Body() dto: CreateOrderDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const userId = (req as any).user?.id;
-    const order = this.ordersService.create({ ...dto, customerId: userId });
+    const order = await this.ordersService.create({ ...dto, customerId: userId });
     res.header("Location", `/api/v1/orders/${order.id}`);
     return order;
   }

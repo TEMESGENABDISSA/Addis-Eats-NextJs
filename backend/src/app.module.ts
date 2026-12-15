@@ -5,12 +5,15 @@ import { LoggerModule } from "nestjs-pino";
 import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
 import { ServeStaticModule } from "@nestjs/serve-static";
 import { EventEmitterModule } from "@nestjs/event-emitter";
+import { BullModule } from "@nestjs/bullmq";
 import { resolve } from "node:path";
 import { OrdersModule } from "./orders/orders.module";
 import { RestaurantsModule } from "./restaurants/restaurants.module";
 import { DishesModule } from "./dishes/dishes.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { SupportModule } from "./support/support.module";
+import { JobsModule } from "./jobs/jobs.module";
+import { DevModule } from "./dev/dev.module";
 import { AuthModule } from "./auth/auth.module";
 import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
@@ -25,6 +28,7 @@ import { LoggingInterceptor } from "./common/interceptors/logging.interceptor";
 import { TimeoutInterceptor } from "./common/interceptors/timeout.interceptor";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
 import { HealthController } from "./health/health.controller";
+import { LoopLagMonitor } from "./common/loop-lag.monitor";
 
 @Module({
   imports: [
@@ -56,9 +60,24 @@ import { HealthController } from "./health/health.controller";
     // 600/min satisfies "hundreds per minute" and the check. Login and
     // registration carry the brutal per-route limits regardless.
     ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: 600 }]),
-    // In-process bus: services emit facts, gateways and mailers listen.
-    // Not durable — Day 68's queue is the replacement when it matters.
+    // In-process bus: services emit facts, gateways listen. Not durable —
+    // the queue below is for work that must not be lost; the emitter is
+    // for pushes where losing the message is acceptable (Day 66 vs 68).
     EventEmitterModule.forRoot(),
+    // Day 68: the durable sibling. One Redis, three queues. Retry policy
+    // lives here so every job gets it: five attempts, exponential
+    // backoff from 2s, failures kept (removeOnFail:false) where a human
+    // can inspect them — a queue that silently discards failures is
+    // worse than the log line it replaced.
+    BullModule.forRoot({
+      connection: { url: process.env.REDIS_URL ?? "redis://localhost:6379" },
+      defaultJobOptions: {
+        attempts: 5,
+        backoff: { type: "exponential", delay: 2_000 },
+        removeOnComplete: 1_000,
+        removeOnFail: false,
+      },
+    }),
     // Public images only — private files would go through a guarded
     // controller or a signed URL instead (Day 64).
     ServeStaticModule.forRoot(
@@ -82,6 +101,10 @@ import { HealthController } from "./health/health.controller";
     DishesModule,
     NotificationsModule,
     SupportModule,
+    JobsModule,
+    // Dev-only: the blocking-route/worker-thread demonstration. Never in
+    // production — a route that busy-loops is a self-inflicted outage.
+    ...(process.env.NODE_ENV !== "production" ? [DevModule] : []),
   ],
   controllers: [HealthController],
   providers: [
@@ -98,6 +121,7 @@ import { HealthController } from "./health/health.controller";
     { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: TimeoutInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    LoopLagMonitor,
   ],
 })
 export class AppModule implements NestModule {
