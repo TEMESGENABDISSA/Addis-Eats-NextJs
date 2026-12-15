@@ -10,6 +10,7 @@ import { OrdersModule } from "./orders/orders.module";
 import { RestaurantsModule } from "./restaurants/restaurants.module";
 import { DishesModule } from "./dishes/dishes.module";
 import { NotificationsModule } from "./notifications/notifications.module";
+import { SupportModule } from "./support/support.module";
 import { AuthModule } from "./auth/auth.module";
 import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
@@ -80,6 +81,7 @@ import { HealthController } from "./health/health.controller";
     RestaurantsModule,
     DishesModule,
     NotificationsModule,
+    SupportModule,
   ],
   controllers: [HealthController],
   providers: [

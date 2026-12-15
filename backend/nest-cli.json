@@ -5,7 +5,8 @@
   "compilerOptions": {
     "deleteOutDir": true,
     "assets": [
-      { "include": "notifications/templates/**/*", "watchAssets": true }
+      { "include": "notifications/templates/**/*", "watchAssets": true },
+      { "include": "ai/prompts/**/*", "watchAssets": true }
     ]
   },
   "plugins": [
