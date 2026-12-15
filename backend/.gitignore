@@ -39,3 +39,10 @@ lerna-debug.log*
 
 # rendered dev emails (may contain customer data)
 /tmp/
+
+# Postman: real environment files hold secrets — only *.example.json is committed
+postman/*.postman_environment.json
+!postman/*.example.json
+
+# Newman HTML report
+/reports/

@@ -9,7 +9,7 @@ import { FindOrdersQuery } from "./dto/find-orders.query";
 import { Page } from "../common/page";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import { ORDER_EVENTS } from "../common/events";
-import { QUEUES } from "../common/queues";
+import { QUEUES, JOB_SCOPE } from "../common/queues";
 import { NotificationsService } from "../notifications/notifications.service";
 
 // Status transition table - defines allowed state changes
@@ -129,10 +129,11 @@ export class OrdersService {
     status?: OrderStatus,
   ): Promise<void> {
     // BullMQ rejects ":" in custom job ids — "-" separates the parts.
+    // JOB_SCOPE keeps ids unique per process (see common/queues.ts).
     const jobId =
       job === "order-confirmed"
-        ? `order-confirmed-${order.id}`
-        : `order-status-${order.id}-${status}`;
+        ? `order-confirmed-${JOB_SCOPE}-${order.id}`
+        : `order-status-${JOB_SCOPE}-${order.id}-${status}`;
     try {
       await this.queue.add(
         job,

@@ -6,7 +6,7 @@ import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { AI, AiService } from "../ai/ai.interface";
 import { loadPrompt } from "../ai/prompts";
-import { QUEUES } from "../common/queues";
+import { QUEUES, JOB_SCOPE } from "../common/queues";
 import {
   SupportMessage,
   SupportCategory,
@@ -60,7 +60,8 @@ export class SupportService {
       await this.queue.add(
         "triage-support-message",
         { messageId: saved.id },
-        { jobId: `triage-${saved.id}` }, // BullMQ rejects ":" in job ids
+        // BullMQ rejects ":" in job ids; JOB_SCOPE survives restarts.
+        { jobId: `triage-${JOB_SCOPE}-${saved.id}` },
       );
     } catch (e) {
       this.logger.error(
