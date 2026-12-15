@@ -1,5 +1,6 @@
 import {
   IsString,
+  MinLength,
   IsInt,
   Min,
   IsIn,
@@ -18,7 +19,7 @@ import { LargeOrderRequiresPhone } from "./large-order-requires-phone.validator"
 export class CreateOrderDto {
   /** Customer's full name as they provided it. */
   @IsString()
-  @Min(2)
+  @MinLength(2)
   customerName!: string;
 
   /** One of the four Addis Ababa delivery areas: Bole, Kazanchis, Piassa, or Megenagna. */

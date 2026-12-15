@@ -36,3 +36,6 @@ lerna-debug.log*
 
 # uploads
 /uploads
+
+# rendered dev emails (may contain customer data)
+/tmp/

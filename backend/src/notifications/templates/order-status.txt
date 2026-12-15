@@ -1,0 +1,10 @@
+{{headline}}
+
+Selam {{customer}},
+
+{{body}}
+
+Order #{{id}} from {{restaurantName}}.
+Total: {{formatEtb totalSantim}}
+
+Track your order: {{appUrl}}/orders/{{id}}

@@ -1,0 +1,14 @@
+Your order is confirmed
+
+Selam {{customer}},
+
+{{restaurantName}} has your order and is preparing it now.
+
+{{#each lines}}
+{{quantity}} x {{name}}  {{formatEtb priceSantim}}
+{{/each}}
+Total: {{formatEtb totalSantim}}
+
+Delivering to {{area}}. Order #{{id}}.
+
+Track your order: {{appUrl}}/orders/{{id}}

@@ -5,6 +5,7 @@ import { OrderNotFoundError, InvalidTransitionError } from "./order.errors";
 import { OrderRepository, ORDER_REPOSITORY } from "./order.repository";
 import { FindOrdersQuery } from "./dto/find-orders.query";
 import { Page } from "../common/page";
+import { NotificationsService } from "../notifications/notifications.service";
 
 // Status transition table - defines allowed state changes
 const ALLOWED_TRANSITIONS: Record<
@@ -23,6 +24,7 @@ export class OrdersService {
   constructor(
     @Inject(ORDER_REPOSITORY) private readonly repo: OrderRepository,
     @InjectPinoLogger() private readonly logger: PinoLogger,
+    private readonly notifications: NotificationsService,
   ) {}
 
   findAll(q: FindOrdersQuery, userId?: number, userRoles?: string[]): Page<Order> {
@@ -75,7 +77,9 @@ export class OrdersService {
     }
 
     const updated = { ...order, status };
-    return this.repo.save(updated);
+    const saved = this.repo.save(updated);
+    this.notifications.orderStatusChanged(saved);
+    return saved;
   }
 
   cancel(id: number): void {
@@ -100,6 +104,7 @@ export class OrdersService {
     };
     const saved = this.repo.save(order);
     this.logger.info({ orderId: saved.id, area: saved.area }, "Order created");
+    this.notifications.orderPlaced(saved);
     return saved;
   }
 }
