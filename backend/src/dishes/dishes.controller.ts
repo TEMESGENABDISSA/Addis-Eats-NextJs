@@ -1,10 +1,13 @@
-import { Controller, Get, Post, Param, Query, Body, HttpCode, Header, Res } from "@nestjs/common";
-import { ParseIntPipe } from "@nestjs/common";
-import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
+import { Controller, Get, Post, Param, Query, Body, HttpCode, Header, Res, UploadedFile, UseInterceptors, BadRequestException, HttpStatus } from "@nestjs/common";
+import { ParseIntPipe, ParseFilePipe, MaxFileSizeValidator, FileTypeValidator } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { ApiTags, ApiOperation, ApiResponse, ApiConsumes } from "@nestjs/swagger";
 import { Response } from "express";
 import { DishesService } from "./dishes.service";
 import { CreateDishDto } from "./dto/create-dish.dto";
 import { Public } from "../common/decorators/public.decorator";
+import { Roles } from "../common/decorators/roles.decorator";
+import { CheckDishPolicy } from "../common/decorators/check-dish-policy.decorator";
 
 @ApiTags("dishes")
 @Controller("dishes")
@@ -39,5 +42,37 @@ export class DishesController {
     const dish = this.dishes.create(dto);
     res.header("Location", `/api/v1/dishes/${dish.id}`);
     return dish;
+  }
+
+  @Post(":id/image")
+  @Roles("restaurant", "staff")
+  @CheckDishPolicy("manage")
+  @UseInterceptors(
+    FileInterceptor("file", { limits: { fileSize: 2 * 1024 * 1024 } }),
+  )
+  @ApiConsumes("multipart/form-data")
+  @ApiOperation({ summary: "Upload a photo for a dish" })
+  @ApiResponse({ status: 201, description: "Image stored" })
+  @ApiResponse({ status: 400, description: "Missing file field" })
+  @ApiResponse({ status: 413, description: "File over 2 MB" })
+  @ApiResponse({ status: 422, description: "Not an accepted image" })
+  async uploadImage(
+    @Param("id", ParseIntPipe) id: number,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: 2 * 1024 * 1024 }),
+          new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp)$/ }),
+        ],
+        errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+        fileIsRequired: false,
+      }),
+    )
+    file: Express.Multer.File,
+  ) {
+    if (!file) {
+      throw new BadRequestException('File field "file" is required');
+    }
+    return this.dishes.setImage(id, file);
   }
 }

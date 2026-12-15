@@ -76,6 +76,7 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       roles: user.roles,
+      restaurantId: user.restaurantId,
     };
 
     const [accessToken, refreshToken] = await Promise.all([

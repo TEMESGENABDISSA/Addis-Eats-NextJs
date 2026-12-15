@@ -4,9 +4,10 @@ import { RestaurantsService } from "./restaurants.service";
 import { InMemoryRestaurantRepository, RESTAURANT_REPOSITORY } from "./restaurants.repository";
 import { DishesModule } from "../dishes/dishes.module";
 import { OrdersModule } from "../orders/orders.module";
+import { StorageModule } from "../storage/storage.module";
 
 @Module({
-  imports: [DishesModule, OrdersModule],
+  imports: [DishesModule, OrdersModule, StorageModule],
   controllers: [RestaurantsController],
   providers: [
     RestaurantsService,
@@ -15,5 +16,6 @@ import { OrdersModule } from "../orders/orders.module";
       useClass: InMemoryRestaurantRepository,
     },
   ],
+  exports: [RestaurantsService],
 })
 export class RestaurantsModule {}

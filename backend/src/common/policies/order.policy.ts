@@ -8,6 +8,7 @@ export interface AuthUser {
   id: number;
   email: string;
   roles: UserRole[];
+  restaurantId?: number;
 }
 
 @Injectable()

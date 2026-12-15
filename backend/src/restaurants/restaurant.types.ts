@@ -6,4 +6,9 @@ export interface Restaurant {
   name: string;
   area: Area;
   isOpen: boolean;
+  imageKey?: string;
+  imageThumbKey?: string;
+  imageName?: string;
+  imageMime?: string;
+  imageSize?: number;
 }

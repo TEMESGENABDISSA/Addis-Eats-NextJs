@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
 import { Request, Response } from "express";
+import { MulterError } from "multer";
 import { OrderNotFoundError } from "../../orders/order.errors";
 import { InvalidTransitionError } from "../../orders/order.errors";
 import { RestaurantNotFoundError } from "../../restaurants/restaurants.errors";
@@ -49,7 +50,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
       };
     }
 
-    // 2 - middleware errors (body-parser etc.) carry a status but are
+    // 2 - Multer's own errors are not HttpExceptions: an over-limit file
+    // is a well-formed request refused on size — 413, not 500
+    if (e instanceof MulterError) {
+      return {
+        status: e.code === "LIMIT_FILE_SIZE" ? 413 : 400,
+        message:
+          e.code === "LIMIT_FILE_SIZE"
+            ? "Payload too large"
+            : "Invalid upload",
+      };
+    }
+
+    // 3 - middleware errors (body-parser etc.) carry a status but are
     // not HttpExceptions — e.g. entity.too.large must answer 413, not 500
     const middlewareStatus = (e as { status?: number })?.status;
     if (typeof middlewareStatus === "number" && middlewareStatus >= 400 && middlewareStatus < 500) {
@@ -59,7 +72,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       };
     }
 
-    // 3 - your domain errors
+    // 4 - your domain errors
     if (e instanceof OrderNotFoundError) {
       return { status: 404, message: e.message };
     }
@@ -73,7 +86,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return { status: 409, message: e.message };
     }
 
-    // 4 - anything else is yours, and the client learns nothing
+    // 5 - anything else is yours, and the client learns nothing
     return { status: 500, message: "Internal server error" };
   }
 }

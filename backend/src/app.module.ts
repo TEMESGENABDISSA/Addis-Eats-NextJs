@@ -3,6 +3,8 @@ import { ConfigModule } from "@nestjs/config";
 import { APP_GUARD, APP_INTERCEPTOR, APP_FILTER } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
 import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
+import { ServeStaticModule } from "@nestjs/serve-static";
+import { resolve } from "node:path";
 import { OrdersModule } from "./orders/orders.module";
 import { RestaurantsModule } from "./restaurants/restaurants.module";
 import { DishesModule } from "./dishes/dishes.module";
@@ -12,6 +14,10 @@ import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { OrderPolicyGuard } from "./common/guards/order-policy.guard";
 import { OrderPolicy } from "./common/policies/order.policy";
+import { RestaurantPolicyGuard } from "./common/guards/restaurant-policy.guard";
+import { RestaurantPolicy } from "./common/policies/restaurant.policy";
+import { DishPolicyGuard } from "./common/guards/dish-policy.guard";
+import { DishPolicy } from "./common/policies/dish.policy";
 import { LoggingInterceptor } from "./common/interceptors/logging.interceptor";
 import { TimeoutInterceptor } from "./common/interceptors/timeout.interceptor";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
@@ -47,6 +53,12 @@ import { HealthController } from "./health/health.controller";
     // 600/min satisfies "hundreds per minute" and the check. Login and
     // registration carry the brutal per-route limits regardless.
     ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: 600 }]),
+    // Public images only — private files would go through a guarded
+    // controller or a signed URL instead (Day 64).
+    ServeStaticModule.forRoot({
+      rootPath: resolve(process.env.UPLOAD_DIR ?? "uploads"),
+      serveRoot: "/static",
+    }),
     AuthModule,
     OrdersModule,
     RestaurantsModule,
@@ -59,7 +71,11 @@ import { HealthController } from "./health/health.controller";
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: OrderPolicyGuard },
+    { provide: APP_GUARD, useClass: RestaurantPolicyGuard },
+    { provide: APP_GUARD, useClass: DishPolicyGuard },
     OrderPolicy,
+    RestaurantPolicy,
+    DishPolicy,
     { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: TimeoutInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

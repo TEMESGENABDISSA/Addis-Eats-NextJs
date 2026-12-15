@@ -7,6 +7,7 @@ export interface JwtPayload {
   sub: number;
   email: string;
   roles: string[];
+  restaurantId?: number;
 }
 
 @Injectable()
@@ -28,6 +29,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
       id: payload.sub,
       email: payload.email,
       roles: payload.roles,
+      restaurantId: payload.restaurantId,
     };
   }
 }

@@ -1,37 +1,66 @@
-import { Injectable, Inject } from "@nestjs/common";
+import { Injectable, Inject, UnprocessableEntityException } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import { Dish } from "./dish.types";
 import { DishNotFoundError, RestaurantNotFoundError } from "./dishes.errors";
 import { DishRepository, DISH_REPOSITORY } from "./dishes.repository";
 import { RestaurantRepository, RESTAURANT_REPOSITORY } from "../restaurants/restaurants.repository";
 import { CreateDishDto } from "./dto/create-dish.dto";
 import { Page } from "../common/page";
+import { STORAGE, StorageService } from "../storage/storage.interface";
+import { ImageService } from "../storage/image.service";
+import { detectImageMime } from "../storage/image-detection";
+
+export interface DishView extends Dish {
+  imageUrl: string | null;
+  imageThumbUrl: string | null;
+}
 
 @Injectable()
 export class DishesService {
   constructor(
     @Inject(DISH_REPOSITORY) private readonly dishRepo: DishRepository,
     @Inject(RESTAURANT_REPOSITORY) private readonly restaurantRepo: RestaurantRepository,
+    @Inject(STORAGE) private readonly storage: StorageService,
+    private readonly images: ImageService,
   ) {}
 
-  findAll(restaurantId?: number): Page<Dish> {
+  private present(d: Dish): DishView {
+    return {
+      ...d,
+      imageUrl: d.imageKey ? this.storage.urlFor(d.imageKey) : null,
+      imageThumbUrl: d.imageThumbKey ? this.storage.urlFor(d.imageThumbKey) : null,
+    };
+  }
+
+  findAll(restaurantId?: number): Page<DishView> {
     let dishes = this.dishRepo.all();
     if (restaurantId) {
       dishes = dishes.filter((d) => d.restaurantId === restaurantId);
     }
-    return { items: dishes, total: dishes.length, limit: dishes.length, offset: 0 };
+    return {
+      items: dishes.map((d) => this.present(d)),
+      total: dishes.length,
+      limit: dishes.length,
+      offset: 0,
+    };
   }
 
-  findByRestaurant(restaurantId: number): Page<Dish> {
+  findByRestaurant(restaurantId: number): Page<DishView> {
     const dishes = this.dishRepo.all().filter((d) => d.restaurantId === restaurantId);
-    return { items: dishes, total: dishes.length, limit: dishes.length, offset: 0 };
+    return {
+      items: dishes.map((d) => this.present(d)),
+      total: dishes.length,
+      limit: dishes.length,
+      offset: 0,
+    };
   }
 
-  findOne(id: number): Dish {
+  findOne(id: number): DishView {
     const hit = this.dishRepo.byId(id);
     if (!hit) {
       throw new DishNotFoundError(id);
     }
-    return hit;
+    return this.present(hit);
   }
 
   create(dto: CreateDishDto): Dish {
@@ -49,5 +78,49 @@ export class DishesService {
       priceSantim: dto.priceSantim,
     };
     return this.dishRepo.save(dish);
+  }
+
+  async setImage(id: number, file: Express.Multer.File): Promise<DishView> {
+    const dish = this.findOne(id);
+
+    const mime = await detectImageMime(file.buffer);
+    if (!mime) {
+      throw new UnprocessableEntityException(
+        "Only JPEG, PNG and WebP images are accepted",
+      );
+    }
+
+    const { full, thumb } = await this.images.toWebpVariants(file.buffer);
+
+    const uuid = randomUUID();
+    const key = `dishes/${uuid}.webp`;
+    const thumbKey = `dishes/${uuid}-thumb.webp`;
+
+    await this.storage.put(key, full, "image/webp");
+    try {
+      await this.storage.put(thumbKey, thumb, "image/webp");
+
+      const previousKey = dish.imageKey;
+      const previousThumbKey = dish.imageThumbKey;
+      const { imageUrl: _iu, imageThumbUrl: _itu, ...row } = dish;
+
+      const updated = this.dishRepo.save({
+        ...row,
+        imageKey: key,
+        imageThumbKey: thumbKey,
+        imageName: file.originalname,
+        imageMime: mime,
+        imageSize: file.size,
+      });
+
+      if (previousKey) await this.storage.delete(previousKey);
+      if (previousThumbKey) await this.storage.delete(previousThumbKey);
+
+      return this.present(updated);
+    } catch (e) {
+      await this.storage.delete(key);
+      await this.storage.delete(thumbKey);
+      throw e;
+    }
   }
 }
