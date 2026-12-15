@@ -1,4 +1,6 @@
 import { Injectable, Inject } from "@nestjs/common";
+import { OnEvent } from "@nestjs/event-emitter";
+import { ORDER_EVENTS } from "../common/events";
 import { ConfigService } from "@nestjs/config";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
 import { Order, OrderStatus } from "../orders/order.types";
@@ -57,15 +59,17 @@ export class NotificationsService {
     @InjectPinoLogger() private readonly logger: PinoLogger,
   ) {}
 
-  // Fire-and-forget by design: the order already succeeded, so a mail
-  // outage must not turn it into a 500. The .catch inside deliver is what
-  // keeps an unhandled rejection from taking the process down.
+  // Listens to the same facts the gateway does — the service that knows
+  // what happened emits an event and forgets; mail and sockets are two
+  // listeners, and adding SMS later changes nothing here.
+  @OnEvent(ORDER_EVENTS.placed)
   orderPlaced(order: Order): void {
     void this.deliver(`order-confirmed:${order.id}`, () =>
       this.composeConfirmation(order),
     );
   }
 
+  @OnEvent(ORDER_EVENTS.statusChanged)
   orderStatusChanged(order: Order): void {
     void this.deliver(`order-status:${order.id}:${order.status}`, () =>
       this.composeStatusChanged(order),

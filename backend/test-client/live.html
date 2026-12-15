@@ -1,0 +1,76 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Addis Eats — live orders test client</title>
+  <style>
+    body { font-family: monospace; max-width: 720px; margin: 24px auto; }
+    label { display: block; margin-top: 8px; }
+    input { width: 100%; padding: 4px; }
+    button { margin-top: 12px; padding: 6px 14px; }
+    #log { background: #111; color: #0f0; padding: 12px; white-space: pre-wrap; margin-top: 16px; min-height: 200px; }
+    .err { color: #f66; }
+  </style>
+</head>
+<body>
+  <h2>Addis Eats — socket test client</h2>
+  <p>
+    Open this page in two tabs with two different accounts. Patch an order's
+    status from one (curl or Swagger) and watch the event land here.
+    On reconnect the client re-joins watched rooms and re-fetches — the REST
+    API is the truth; the socket is only a hint that it changed.
+  </p>
+  <label>API base <input id="api" value="http://localhost:3001/api/v1" /></label>
+  <label>Access token <input id="token" placeholder="paste JWT" /></label>
+  <label>Order id to watch <input id="orderId" value="1" /></label>
+  <button onclick="connect()">Connect</button>
+  <button onclick="watch()">Watch order</button>
+  <button onclick="s && s.disconnect()">Disconnect</button>
+  <div id="log"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const logEl = document.getElementById("log");
+    const log = (msg, cls) => {
+      const line = document.createElement("div");
+      if (cls) line.className = cls;
+      line.textContent = `${new Date().toISOString().slice(11, 19)} ${msg}`;
+      logEl.prepend(line);
+    };
+    let s = null;
+    let watching = null;
+
+    function connect() {
+      const api = document.getElementById("api").value;
+      const token = document.getElementById("token").value.trim();
+      const host = api.replace(/\/api\/v1\/?$/, "");
+      s = io(`${host}/orders`, { auth: { token } });
+
+      s.on("connect", () => {
+        log(`connected id=${s.id}`);
+        // Reconnect rule: re-join what this screen watches, then re-fetch —
+        // events may have been missed while the socket was down.
+        if (watching != null) {
+          s.emit("watchOrder", { orderId: watching }, (ack) => log(`re-watch ack ${JSON.stringify(ack)}`));
+          fetch(`${api}/orders/${watching}`, { headers: { Authorization: `Bearer ${token}` } })
+            .then((r) => r.json())
+            .then((o) => log(`re-fetched order #${o.id} status=${o.status}`))
+            .catch(() => log("re-fetch failed", "err"));
+        }
+      });
+      s.on("disconnect", (reason) => log(`disconnected: ${reason}`));
+      s.on("connect_error", (e) => log(`connect_error: ${e.message}`, "err"));
+      s.on("exception", (e) => log(`exception: ${JSON.stringify(e)}`, "err"));
+      for (const ev of ["order.status", "order.placed", "order.cancelled"]) {
+        s.on(ev, (data) => log(`${ev} ${JSON.stringify(data)}`));
+      }
+    }
+
+    function watch() {
+      const orderId = Number(document.getElementById("orderId").value);
+      watching = orderId;
+      s.emit("watchOrder", { orderId }, (ack) => log(`watch ack ${JSON.stringify(ack)}`));
+    }
+  </script>
+</body>
+</html>

@@ -4,10 +4,12 @@ import { APP_GUARD, APP_INTERCEPTOR, APP_FILTER } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
 import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
 import { ServeStaticModule } from "@nestjs/serve-static";
+import { EventEmitterModule } from "@nestjs/event-emitter";
 import { resolve } from "node:path";
 import { OrdersModule } from "./orders/orders.module";
 import { RestaurantsModule } from "./restaurants/restaurants.module";
 import { DishesModule } from "./dishes/dishes.module";
+import { NotificationsModule } from "./notifications/notifications.module";
 import { AuthModule } from "./auth/auth.module";
 import { RequestIdMiddleware } from "./common/middleware/request-id.middleware";
 import { JwtAuthGuard } from "./auth/guards/jwt-auth.guard";
@@ -53,16 +55,31 @@ import { HealthController } from "./health/health.controller";
     // 600/min satisfies "hundreds per minute" and the check. Login and
     // registration carry the brutal per-route limits regardless.
     ThrottlerModule.forRoot([{ name: "default", ttl: 60_000, limit: 600 }]),
+    // In-process bus: services emit facts, gateways and mailers listen.
+    // Not durable — Day 68's queue is the replacement when it matters.
+    EventEmitterModule.forRoot(),
     // Public images only — private files would go through a guarded
     // controller or a signed URL instead (Day 64).
-    ServeStaticModule.forRoot({
-      rootPath: resolve(process.env.UPLOAD_DIR ?? "uploads"),
-      serveRoot: "/static",
-    }),
+    ServeStaticModule.forRoot(
+      {
+        rootPath: resolve(process.env.UPLOAD_DIR ?? "uploads"),
+        serveRoot: "/static",
+      },
+      // Dev-only socket test harness — never shipped to production.
+      ...(process.env.NODE_ENV !== "production"
+        ? [
+            {
+              rootPath: resolve("test-client"),
+              serveRoot: "/test",
+            },
+          ]
+        : []),
+    ),
     AuthModule,
     OrdersModule,
     RestaurantsModule,
     DishesModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
   providers: [
