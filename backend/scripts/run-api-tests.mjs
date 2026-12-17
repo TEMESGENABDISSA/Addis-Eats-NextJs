@@ -30,7 +30,7 @@ newman.run(
       console.error(err);
       process.exit(1);
     }
-    const failed = summary.run.stats.assertions.failures;
+    const failed = summary.run.stats.assertions.failed;
     console.log(
       `\n${summary.run.stats.requests.total} requests, ` +
         `${summary.run.stats.assertions.total} assertions, ` +
