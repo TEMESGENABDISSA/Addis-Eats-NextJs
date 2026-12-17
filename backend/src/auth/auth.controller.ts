@@ -29,6 +29,7 @@ export class AuthController {
   @ApiOperation({ summary: "Login with email and password" })
   @ApiResponse({ status: 200, description: "Login successful, returns tokens" })
   @ApiResponse({ status: 401, description: "Invalid credentials" })
+  @HttpCode(HttpStatus.OK)
   async login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
@@ -39,16 +40,18 @@ export class AuthController {
   @ApiOperation({ summary: "Refresh access token using refresh token" })
   @ApiResponse({ status: 200, description: "Tokens refreshed successfully" })
   @ApiResponse({ status: 401, description: "Invalid refresh token" })
+  @HttpCode(HttpStatus.OK)
   async refresh(@Body() body: { refreshToken: string }) {
     return this.authService.refresh(body.refreshToken);
   }
 
   @Post("logout")
   @ApiOperation({ summary: "Log out - revokes the refresh token" })
-  @ApiResponse({ status: 200, description: "Logged out" })
+  @ApiResponse({ status: 204, description: "Logged out" })
   @ApiResponse({ status: 401, description: "Unauthorized" })
-  async logout(@Req() req: any) {
-    return this.authService.logout(req.user.id);
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logout(@Req() req: any): Promise<void> {
+    await this.authService.logout(req.user.id);
   }
 
   @Get("me")

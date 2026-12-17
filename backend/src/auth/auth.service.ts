@@ -102,8 +102,7 @@ export class AuthService {
     return { accessToken, refreshToken };
   }
 
-  logout(userId: number): { message: string } {
+  logout(userId: number): void {
     this.users.clearRefreshHash(userId);
-    return { message: "Logged out" };
   }
 }

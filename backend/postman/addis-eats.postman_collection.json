@@ -49,7 +49,7 @@
           ]
         },
         {
-          "name": "Log in as customer → saves accessToken",
+          "name": "Log in as customer → 200, saves accessToken",
           "request": {
             "method": "POST",
             "header": [
@@ -87,7 +87,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"login succeeds\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"login succeeds\", () => pm.response.to.have.status(200));",
                   "const b = pm.response.json();",
                   "pm.test(\"token pair returned\", () => {",
                   "  pm.expect(b.accessToken).to.be.a(\"string\");",
@@ -101,7 +101,7 @@
           ]
         },
         {
-          "name": "Log in as staff → saves staffToken",
+          "name": "Log in as staff → 200, saves staffToken",
           "request": {
             "method": "POST",
             "header": [
@@ -139,7 +139,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"staff login succeeds\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"staff login succeeds\", () => pm.response.to.have.status(200));",
                   "pm.environment.set(\"staffToken\", pm.response.json().accessToken);"
                 ]
               }
@@ -147,7 +147,7 @@
           ]
         },
         {
-          "name": "Log in as customer2 → saves customer2Token",
+          "name": "Log in as customer2 → 200, saves customer2Token",
           "request": {
             "method": "POST",
             "header": [
@@ -185,7 +185,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"customer2 login succeeds\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"customer2 login succeeds\", () => pm.response.to.have.status(200));",
                   "pm.environment.set(\"customer2Token\", pm.response.json().accessToken);"
                 ]
               }
@@ -193,7 +193,7 @@
           ]
         },
         {
-          "name": "Log in as restaurant → saves restaurantToken",
+          "name": "Log in as restaurant → 200, saves restaurantToken",
           "request": {
             "method": "POST",
             "header": [
@@ -231,7 +231,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"restaurant login succeeds\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"restaurant login succeeds\", () => pm.response.to.have.status(200));",
                   "pm.environment.set(\"restaurantToken\", pm.response.json().accessToken);"
                 ]
               }
@@ -239,7 +239,7 @@
           ]
         },
         {
-          "name": "Refresh access token → 201",
+          "name": "Refresh access token → 200",
           "request": {
             "method": "POST",
             "header": [
@@ -277,7 +277,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"refresh succeeds\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"refresh succeeds\", () => pm.response.to.have.status(200));",
                   "pm.expect(pm.response.json().accessToken).to.be.a(\"string\");"
                 ]
               }
@@ -1797,7 +1797,7 @@
           ]
         },
         {
-          "name": "Log out → 201",
+          "name": "Log out → 204",
           "request": {
             "method": "POST",
             "header": [],
@@ -1818,8 +1818,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"logout succeeds\", () => pm.response.to.have.status(201));",
-                  "pm.expect(pm.response.json().message).to.eql(\"Logged out\");"
+                  "pm.test(\"logout succeeds\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"no body on 204\", () => pm.expect(pm.response.text()).to.be.empty);"
                 ]
               }
             }
