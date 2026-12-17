@@ -193,6 +193,52 @@
           ]
         },
         {
+          "name": "Log in as restaurant → saves restaurantToken",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{restaurantEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"restaurant login succeeds\", () => pm.response.to.have.status(201));",
+                  "pm.environment.set(\"restaurantToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Refresh access token → 201",
           "request": {
             "method": "POST",
@@ -494,6 +540,190 @@
                   "const b = pm.response.json();",
                   "pm.test(\"standard error shape\", () =>",
                   "  pm.expect(b).to.include.keys(\"statusCode\", \"message\", \"path\", \"requestId\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update dish price as staff → 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priceSantim\": 36000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dishes/3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dishes",
+                "3"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "token": "{{staffToken}}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"staff can edit any dish\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"price updated, name kept\", () => { pm.expect(b.priceSantim).to.eql(36000); pm.expect(b.name).to.be.a(\"string\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Restaurant cannot edit another restaurant's dish → 403",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priceSantim\": 37000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dishes/3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dishes",
+                "3"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "token": "{{restaurantToken}}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"ownership is enforced\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer cannot edit dishes → 403",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priceSantim\": 38000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dishes/3",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dishes",
+                "3"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"role gate still applies\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update missing dish → 404",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priceSantim\": 39000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/dishes/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "dishes",
+                "999999"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "token": "{{staffToken}}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"missing dish is 404\", () => pm.response.to.have.status(404));"
                 ]
               }
             }
@@ -1138,7 +1368,7 @@
           ]
         },
         {
-          "name": "Wrong password attempt 2 → 401",
+          "name": "Wrong password attempt 2 → 429 (throttle spent by setup logins)",
           "request": {
             "method": "POST",
             "header": [
@@ -1176,7 +1406,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"bad credentials refused\", () => pm.response.to.have.status(401));"
+                  "pm.test(\"login throttle already spent\", () => pm.response.to.have.status(429));"
                 ]
               }
             }

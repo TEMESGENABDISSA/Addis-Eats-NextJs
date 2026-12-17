@@ -1,10 +1,11 @@
-import { Controller, Get, Post, Param, Query, Body, HttpCode, Header, Res, UploadedFile, UseInterceptors, BadRequestException, HttpStatus } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Param, Query, Body, HttpCode, Header, Res, UploadedFile, UseInterceptors, BadRequestException, HttpStatus } from "@nestjs/common";
 import { ParseIntPipe, ParseFilePipe, MaxFileSizeValidator, FileTypeValidator } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiTags, ApiOperation, ApiResponse, ApiConsumes } from "@nestjs/swagger";
 import { Response } from "express";
 import { DishesService } from "./dishes.service";
 import { CreateDishDto } from "./dto/create-dish.dto";
+import { UpdateDishDto } from "./dto/update-dish.dto";
 import { Public } from "../common/decorators/public.decorator";
 import { Roles } from "../common/decorators/roles.decorator";
 import { CheckDishPolicy } from "../common/decorators/check-dish-policy.decorator";
@@ -42,6 +43,17 @@ export class DishesController {
     const dish = this.dishes.create(dto);
     res.header("Location", `/api/v1/dishes/${dish.id}`);
     return dish;
+  }
+
+  @Patch(":id")
+  @Roles("restaurant", "staff")
+  @CheckDishPolicy("manage")
+  @ApiOperation({ summary: "Update a dish (own restaurant or staff)" })
+  @ApiResponse({ status: 200, description: "Dish updated" })
+  @ApiResponse({ status: 403, description: "Not your restaurant's dish" })
+  @ApiResponse({ status: 404, description: "Dish not found" })
+  update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateDishDto) {
+    return this.dishes.update(id, dto);
   }
 
   @Post(":id/image")

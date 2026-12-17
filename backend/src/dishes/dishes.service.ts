@@ -5,6 +5,7 @@ import { DishNotFoundError, RestaurantNotFoundError } from "./dishes.errors";
 import { DishRepository, DISH_REPOSITORY } from "./dishes.repository";
 import { RestaurantRepository, RESTAURANT_REPOSITORY } from "../restaurants/restaurants.repository";
 import { CreateDishDto } from "./dto/create-dish.dto";
+import { UpdateDishDto } from "./dto/update-dish.dto";
 import { Page } from "../common/page";
 import { STORAGE, StorageService } from "../storage/storage.interface";
 import { ImageService } from "../storage/image.service";
@@ -78,6 +79,19 @@ export class DishesService {
       priceSantim: dto.priceSantim,
     };
     return this.dishRepo.save(dish);
+  }
+
+  update(id: number, dto: UpdateDishDto): DishView {
+    const dish = this.dishRepo.byId(id);
+    if (!dish) {
+      throw new DishNotFoundError(id);
+    }
+    // PATCH semantics: only the fields actually sent may change.
+    // restaurantId is deliberately absent — a dish never moves kitchens.
+    const patch = Object.fromEntries(
+      Object.entries(dto).filter(([, v]) => v !== undefined),
+    );
+    return this.present(this.dishRepo.save({ ...dish, ...patch }));
   }
 
   async setImage(id: number, file: Express.Multer.File): Promise<DishView> {
