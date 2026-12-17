@@ -18,7 +18,7 @@ import {
   DishRepository,
 } from "../dishes/dishes.repository";
 
-// Status legality lives in transitions.ts — the same six rows DESIGN.md
+// Status legality lives in transitions.ts — the same five moves DESIGN.md
 // draws. Role *scope* (assigned courier, owning restaurant) stays in
 // OrderPolicy; this table answers only "may this move exist at all".
 

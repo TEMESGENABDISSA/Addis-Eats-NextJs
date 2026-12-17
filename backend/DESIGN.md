@@ -78,9 +78,9 @@ erDiagram
 |---|---|---|
 | Order has ≥1 line | `CreateOrderDto.lines` — `@ArrayNotEmpty()` | CHECK via FK/join, DTO stays |
 | Quantity is 1–20 | `OrderLineDto.quantity` — `@IsPositive() @Max(20)` | stays in DTO |
-| `totalSantim` = Σ(lines × price) + area fee | **nowhere — client supplies it** | §7 row 1, Day 72 |
-| Every line's dish belongs to `restaurantId` | **nowhere** | §7 row 2, Day 72 |
-| `OrderLine` captures `unitPriceSantim` | **absent — reads `dish.priceSantim`** | §7 row 3, Day 72 |
+| `totalSantim` = Σ(lines × price) + area fee | `OrdersService.create` — computed server-side, client value ignored | §7 row 1, fixed Day 72 |
+| Every line's dish belongs to `restaurantId` | `OrdersService.create` — dish lookup is scoped to the order's restaurant | §7 row 3, fixed Day 72 |
+| `OrderLine` captures `unitPriceSantim` | `OrdersService.create` — snapshotted from `dish.priceSantim` | §7 row 2, fixed Day 72 |
 | Status only moves through six transitions | `OrdersService.ALLOWED_TRANSITIONS` | keep in service; DB CHECK optional |
 | DELIVERED / CANCELLED are terminal | same table (empty arrays) | same |
 | Email is unique | `UsersService.register` → 409 (in-memory scan) | `UNIQUE` constraint |
@@ -114,39 +114,38 @@ marked Public. Refusals list the codes the handler can actually produce.
 |---|---|---|---|---|
 | /health | GET | Public | 200 `{ok}` | — |
 | /auth/register | POST | Public, 3/hr | 201 User | 400, 409, 429 |
-| /auth/login | POST | Public, 5/15min | 201 TokenPair | 400, 401, 429 |
-| /auth/refresh | POST | Public, 20/min | 201 TokenPair | 400, 401, 429 |
-| /auth/logout | POST | Any user | 201 `{message}` | 401 |
+| /auth/login | POST | Public, 5/15min | 200 TokenPair | 400, 401, 429 |
+| /auth/refresh | POST | Public, 20/min | 200 TokenPair | 400, 401, 429 |
+| /auth/logout | POST | Any user | 204 — | 401 |
 | /auth/me | GET | Any user | 200 User | 401 |
 | /restaurants | GET | Public | 200 `Page<Restaurant>` | 400 (bad query) |
 | /restaurants/:id | GET | Public | 200 Restaurant | 404 |
 | /restaurants/:id/dishes | GET | Public | 200 `Page<Dish>` | 404 |
-| /restaurants/:id/orders | GET | Any user | 200 `Page<Order>` | 401 — **no role check, §7.4** |
+| /restaurants/:id/orders | GET | restaurant(owner), staff | 200 `Page<Order>` | 401, 403, 404 |
 | /restaurants | POST | Any user | 201 Restaurant | 400, 401 — **no role check, §7.5** |
 | /restaurants/:id/image | POST | restaurant(owner), staff | 201 Restaurant | 401, 403, 413, 422 |
 | /dishes | GET | Public | 200 `Page<Dish>` | 400 |
 | /dishes/:id | GET | Public | 200 Dish | 404 |
-| /dishes | POST | Any user | 201 Dish | 400, 401, 404 — **no role check, §7.5** |
+| /dishes | POST | Any user | 201 Dish | 400, 401, 404 — **no role check, §7.6** |
+| /dishes/:id | PATCH | restaurant(owner), staff + DishPolicy | 200 Dish | 400, 401, 403, 404 |
 | /dishes/:id/image | POST | restaurant(owner), staff | 201 Dish | 401, 403, 404, 413, 422 |
 | /orders | GET | Any user (filtered) | 200 `Page<Order>` | 401 |
 | /orders/:id | GET | Policy: read | 200 Order | 401, 404 |
 | /orders | POST | Any user | 201 Order | 400, 401 — **no role check, §7.6** |
-| /orders/:id/status | PATCH | courier, staff + policy | 200 Order | 401, 403, 404, 409 |
+| /orders/:id/status | PATCH | courier(assigned), restaurant(owner), staff + policy + TRANSITIONS | 200 Order | 401, 403, 404, 409 |
 | /orders/:id | DELETE | Policy: cancel | 204 — | 401, 404, 409 |
 | /support-messages | POST | Any user | 201 Message | 400, 401 |
-| /support-messages | GET | staff | 200 `Message[]` — **bare array, §7.9** | 401, 403 |
+| /support-messages | GET | staff | 200 `Page<Message>` | 401, 403 |
 | /dev/block, /dev/block-worker | GET | Public, **non-prod only** | 200 | module absent in production |
 
 Checked against `docs/api-standard.md`: every collection returns
-`Page<T>` **except `GET /support-messages`, which returns a bare array
-(§7.9)**; creates return 201 + `Location`; deletes return 204; money is
-santim; stranger resources answer 404. The deviations are in §7, not in
-the shapes.
+`Page<T>`; creates return 201 + `Location`; deletes return 204; money
+is santim; stranger resources answer 404. The remaining deviations are
+in §7, not in the shapes.
 
-**Missing, by resource:** `PATCH /dishes/:id` (a restaurant cannot edit
-its own menu — §7.7), `DELETE /users/:id` (account deletion — declared
-out of scope in §1), `GET /orders/:id/receipt` (out of scope, §1),
-payments (out of scope, §1).
+**Missing, by resource:** `DELETE /users/:id` (account deletion —
+declared out of scope in §1), `GET /orders/:id/receipt` (out of scope,
+§1), payments (out of scope, §1).
 
 ## 4. Architecture
 
@@ -157,7 +156,7 @@ payments (out of scope, §1).
   Application               services — the rules, no HTTP knowledge
         │
         ▼
-  Domain                    entities, OrderPolicy, ALLOWED_TRANSITIONS — pure
+  Domain                    entities, OrderPolicy, TRANSITIONS — pure
         │
         ▼
   Infrastructure            repositories, STORAGE, MAILER, AI, BullMQ queues
@@ -225,21 +224,23 @@ Type: **divergence** = code disagrees with this document;
 
 | # | Item | Type | Day | Why it matters |
 |---|---|---|---|---|
-| 1 | Order total is client-supplied — `OrdersService.create` stores `dto.totalSantim`; the DTO comment claims it is "computed from lines" but nothing computes it | divergence | 72 | a client can order 500g of Doro Wat for 1 santim; the invariant table's most important row is unenforced |
-| 2 | `OrderLine` has no `unitPriceSantim` — lines store `dishId`+`quantity` only, so a price change silently rewrites history | divergence | 72 | receipts stop being true; also the fix lands inside #1's rewrite |
-| 3 | No check that line dishes belong to `order.restaurantId` — an order can span two kitchens | divergence | 72 | same service method as #1–2, one validation pass |
-| 4 | `GET /restaurants/:id/orders` has no `@Roles` — any authenticated user lists a restaurant's orders | gap (GAPS #2) | 72 | customer names, totals and statuses visible to strangers — the most visible hole |
-| 5 | `POST /auth/{login,refresh,logout}` return 201; token issuance is not resource creation — convention is 200 | divergence | 72 | one-line `@HttpCode` each + collection update; cheap consistency win |
+| 1 | ~~Order total is client-supplied — `OrdersService.create` stores `dto.totalSantim`; the DTO comment claims it is "computed from lines" but nothing computes it~~ **fixed Day 72** — total is lines + area fee, computed in the service | ~~divergence~~ | ~~72~~ | a client could order 500g of Doro Wat for 1 santim |
+| 2 | ~~`OrderLine` has no `unitPriceSantim` — lines store `dishId`+`quantity` only, so a price change silently rewrites history~~ **fixed Day 72** — price snapshotted at order time | ~~divergence~~ | ~~72~~ | receipts now stay true across menu edits |
+| 3 | ~~No check that line dishes belong to `order.restaurantId` — an order can span two kitchens~~ **fixed Day 72** — dish lookup is scoped to the order's restaurant | ~~divergence~~ | ~~72~~ | one validation pass closed rows 1–3 together |
+| 4 | ~~`GET /restaurants/:id/orders` has no `@Roles` — any authenticated user lists a restaurant's orders~~ **fixed Day 72** — `CheckRestaurantPolicy("viewOrders")`, restaurant owner + staff only | ~~gap (GAPS #2)~~ | ~~72~~ | the most visible hole is closed |
+| 5 | ~~`POST /auth/{login,refresh,logout}` return 201; token issuance is not resource creation — convention is 200~~ **fixed Day 72** — login/refresh 200, logout 204 | ~~divergence~~ | ~~72~~ | collection updated with the new codes |
 | 6 | `POST /restaurants` and `POST /dishes` have no role/policy check — any authenticated user (a customer!) can create restaurants and dishes | divergence | 73 | write access to the catalogue is wide open |
 | 7 | `POST /orders` accepts any role — couriers and staff can place orders as customers | divergence | 73 | same guard pass as #6 |
-| 8 | No `PATCH /dishes/:id` — a restaurant cannot edit a price or description | gap | 73 | menu management is create-only; the endpoint table shows the hole |
+| 8 | ~~No `PATCH /dishes/:id` — a restaurant cannot edit a price or description~~ **fixed Day 72** — `UpdateDishDto` + `CheckDishPolicy("manage")` | ~~gap~~ | ~~72~~ | pulled forward from Day 73; menu management is no longer create-only |
 | 9 | `SupportMessage` has no `userId` — submissions are anonymous; the ER diagram's `User─<SupportMessage` link is aspirational | divergence | 73 | cannot answer "who reported this"; schema decision for Module 5 |
-| 10 | `GET /support-messages` returns `Message[]`, not `Page<Message>` — the only collection breaking the Day 56 standard | divergence | 72 | one-service wrap; the collection's shape assertion is the test |
+| 10 | ~~`GET /support-messages` returns `Message[]`, not `Page<Message>` — the only collection breaking the Day 56 standard~~ **fixed Day 72** — returns `Page<Message>` | ~~divergence~~ | ~~72~~ | every collection now returns the same shape |
 | 11 | Rate limits are per-process (in-memory throttler) | gap (GAPS #3) | 74 | accepted for single instance; document, do not fix |
 | 12 | Orphan sweep untested above ~50 files | gap (GAPS #5) | 74 | accepted; note in demo if asked |
 | 13 | No database — in-memory repositories | gap (GAPS #1) | — | Module 5 by design; not a Day 72–74 task |
 
-Rows 1–3 are one rewrite of `OrdersService.create` + `OrderLine`;
-rows 6–7 are one guard-decorator pass; row 4 is one decorator plus a
-policy check. Everything a reviewer could poke at in ten minutes is
-scheduled.
+Day 72 closed rows 1–5, 8 and 10 (seven items, six commits — PATCH
+/dishes pulled forward from Day 73). What remains for Day 73 is rows
+6–7 (one guard-decorator pass over the catalogue/order create routes)
+and row 9 (a schema decision, not a code fix); rows 11–13 are accepted
+gaps. The status machine also moved from `ALLOWED_TRANSITIONS` to
+`orders/transitions.ts` with per-move roles and a 25-case spec.

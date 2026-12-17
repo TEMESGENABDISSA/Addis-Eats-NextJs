@@ -14,15 +14,16 @@ why, what it affects, and when it gets addressed.
 - **When**: Module 5 replaces the implementations behind the same
   interfaces; `src/seed/seed.ts` and every service stay unchanged.
 
-## 2. `GET /restaurants/:id/orders` has no `@Roles`
+## 2. ~~`GET /restaurants/:id/orders` has no `@Roles`~~ — resolved Day 72
 
 - **What**: any authenticated user can list any restaurant's orders.
 - **Why**: flagged during the Day 69 collection build; the route predates
   the policy guards and was never revisited.
 - **Affects**: order data (customer names, totals, statuses) is visible
   to strangers who know a restaurant id — an enumeration-grade leak.
-- **When**: Days 72–73 build window. Fix is one decorator plus a policy
-  check for the owning restaurant's staff.
+- **Resolution**: `CheckRestaurantPolicy("viewOrders")` on the route —
+  the owning restaurant's account and staff only; everyone else gets
+  403. Covered by the collection's access-control folder.
 
 ## 3. Rate limits are per-process
 
