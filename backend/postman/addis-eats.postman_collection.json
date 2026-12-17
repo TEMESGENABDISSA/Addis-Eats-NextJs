@@ -1213,6 +1213,105 @@
           ]
         },
         {
+          "name": "Restaurant cannot update another restaurant's order -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"stranger restaurant gets 404, not 403\", () => pm.response.to.have.status(404));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PREPARING\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "token": "{{restaurantToken}}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{staffOrderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "{{staffOrderId}}",
+                "status"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Staff accepts PENDING order -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"staff bypass accepts the transition\", () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().status).to.eql(\"PREPARING\");"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PREPARING\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "token": "{{staffToken}}"
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{staffOrderId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "{{staffOrderId}}",
+                "status"
+              ]
+            }
+          }
+        },
+        {
           "name": "Restaurant orders as customer → 403",
           "request": {
             "method": "GET",

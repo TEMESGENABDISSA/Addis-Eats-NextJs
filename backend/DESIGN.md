@@ -89,7 +89,7 @@ erDiagram
 DTOs validate one request in isolation; rules needing other rows live
 in services; uniqueness and foreign keys move to the schema in Module 5.
 
-### Status machine — six transitions, nothing else
+### Status machine — five transitions, nothing else
 
 | From | To | Who |
 |---|---|---|
@@ -100,8 +100,10 @@ in services; uniqueness and foreign keys move to the schema in Module 5.
 | ON_THE_WAY | DELIVERED | assigned courier |
 | — | — | DELIVERED, CANCELLED are terminal; anything else → 409 |
 
-Implemented as `ALLOWED_TRANSITIONS` in `orders.service.ts` — a lookup
-table, not scattered ifs. Matches this document exactly; no divergence.
+Implemented as `TRANSITIONS` + `canTransition` in `orders/transitions.ts`
+— one lookup table carrying the allowed roles per move, exercised by a
+25-case table-driven spec. Policy guards resource scope (assigned
+courier, owning restaurant); the table answers whether the move exists.
 
 ## 3. API contract
 

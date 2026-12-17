@@ -34,7 +34,7 @@ export class OrdersController {
   }
 
   @Patch(":id/status")
-  @Roles("courier", "staff")
+  @Roles("courier", "restaurant", "staff")
   @CheckPolicy("updateStatus")
   @ApiOperation({ summary: "Update order status" })
   @ApiResponse({ status: 200, description: "Status updated successfully" })
@@ -43,8 +43,9 @@ export class OrdersController {
   async updateStatus(
     @Param("id", ParseIntPipe) id: number,
     @Body() dto: UpdateStatusDto,
+    @Req() req: Request,
   ) {
-    return this.ordersService.updateStatus(id, dto.status);
+    return this.ordersService.updateStatus(id, dto.status, (req as any).user);
   }
 
   @Delete(":id")

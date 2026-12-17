@@ -4,6 +4,8 @@ import { Queue } from "bullmq";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
 import { Order, Area, OrderStatus } from "./order.types";
 import { OrderNotFoundError, InvalidTransitionError } from "./order.errors";
+import { canTransition } from "./transitions";
+import { AuthUser } from "../common/policies/order.policy";
 import { OrderRepository, ORDER_REPOSITORY } from "./order.repository";
 import { FindOrdersQuery } from "./dto/find-orders.query";
 import { Page } from "../common/page";
@@ -16,17 +18,9 @@ import {
   DishRepository,
 } from "../dishes/dishes.repository";
 
-// Status transition table - defines allowed state changes
-const ALLOWED_TRANSITIONS: Record<
-  OrderStatus,
-  readonly OrderStatus[]
-> = {
-  PENDING: ["PREPARING", "CANCELLED"],
-  PREPARING: ["ON_THE_WAY", "CANCELLED"],
-  ON_THE_WAY: ["DELIVERED"],
-  DELIVERED: [], // terminal
-  CANCELLED: [], // terminal
-};
+// Status legality lives in transitions.ts — the same six rows DESIGN.md
+// draws. Role *scope* (assigned courier, owning restaurant) stays in
+// OrderPolicy; this table answers only "may this move exist at all".
 
 @Injectable()
 export class OrdersService {
@@ -79,12 +73,14 @@ export class OrdersService {
     return order;
   }
 
-  async updateStatus(id: number, status: OrderStatus): Promise<Order> {
+  async updateStatus(
+    id: number,
+    status: OrderStatus,
+    user: AuthUser,
+  ): Promise<Order> {
     const order = this.findOne(id); // throws 404 if not found
 
-    // Check if transition is allowed
-    const allowed = ALLOWED_TRANSITIONS[order.status];
-    if (!allowed.includes(status)) {
+    if (!canTransition(order.status, status, user.roles)) {
       throw new InvalidTransitionError(order.status, status);
     }
 

@@ -28,12 +28,16 @@ export class OrderPolicy {
         return order.customerId === user.id && order.status === "PENDING";
 
       case "updateStatus":
-        // Courier can update status of orders assigned to them
-        // Only allowed in PREPARING or ON_THE_WAY states
-        return (
-          order.courierId === user.id &&
-          ["PREPARING", "ON_THE_WAY"].includes(order.status)
-        );
+        // Resource scope only — which orders this caller may touch at
+        // all. Whether the move itself is legal is the transition
+        // table's job in OrdersService.
+        if (user.roles.includes("courier")) {
+          return order.courierId === user.id;
+        }
+        if (user.roles.includes("restaurant")) {
+          return order.restaurantId === user.restaurantId;
+        }
+        return false;
 
       default: {
         const unreachable: never = action;

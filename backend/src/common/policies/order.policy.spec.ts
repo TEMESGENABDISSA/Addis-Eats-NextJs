@@ -88,9 +88,24 @@ describe("OrderPolicy", () => {
       expect(policy.can(almaz, "updateStatus", moving)).toBe(false);
     });
 
-    it("refuses updateStatus once the order is DELIVERED", () => {
+    it("lets the assigned courier touch a DELIVERED order — state legality is the transition table's job", () => {
+      // updateStatus in the policy answers resource scope only. Whether
+      // DELIVERED->anything is legal is canTransition's question, covered
+      // exhaustively in orders/transitions.spec.ts.
       const done = order({ status: "DELIVERED", courierId: courier.id });
-      expect(policy.can(courier, "updateStatus", done)).toBe(false);
+      expect(policy.can(courier, "updateStatus", done)).toBe(true);
+    });
+
+    it("lets the owning restaurant touch its orders' status", () => {
+      const restaurant: AuthUser = {
+        id: 9,
+        email: "restaurant@addiseats.et",
+        roles: ["restaurant"],
+        restaurantId: 1,
+      };
+      expect(policy.can(restaurant, "updateStatus", order({ status: "PENDING" }))).toBe(true);
+      const other = order({ restaurantId: 2 });
+      expect(policy.can(restaurant, "updateStatus", other)).toBe(false);
     });
   });
 });
