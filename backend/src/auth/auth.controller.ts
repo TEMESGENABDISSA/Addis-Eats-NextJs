@@ -1,5 +1,5 @@
 import { Controller, Post, Get, Body, HttpCode, HttpStatus, Req, UseGuards } from "@nestjs/common";
-import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import { AuthService } from "./auth.service";
 import { RegisterDto } from "./dto/register.dto";
@@ -45,6 +45,7 @@ export class AuthController {
     return this.authService.refresh(body.refreshToken);
   }
 
+  @ApiBearerAuth()
   @Post("logout")
   @ApiOperation({ summary: "Log out - revokes the refresh token" })
   @ApiResponse({ status: 204, description: "Logged out" })
@@ -54,6 +55,7 @@ export class AuthController {
     await this.authService.logout(req.user.id);
   }
 
+  @ApiBearerAuth()
   @Get("me")
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: "Get current user info" })

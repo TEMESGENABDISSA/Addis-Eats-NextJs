@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Param, Query, Body, HttpCode, Header, Res, UploadedFile, UseInterceptors, BadRequestException, HttpStatus } from "@nestjs/common";
 import { ParseIntPipe, ParseFilePipe, MaxFileSizeValidator, FileTypeValidator } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { ApiTags, ApiOperation, ApiResponse, ApiConsumes } from "@nestjs/swagger";
+import { ApiTags, ApiOperation, ApiResponse, ApiConsumes, ApiBearerAuth } from "@nestjs/swagger";
 import { Response } from "express";
 import { RestaurantsService } from "./restaurants.service";
 import { CreateRestaurantDto } from "./dto/create-restaurant.dto";
@@ -48,11 +48,13 @@ export class RestaurantsController {
     return this.dishes.findByRestaurant(id);
   }
 
+  @ApiBearerAuth()
   @Get(":id/orders")
   @Roles("restaurant", "staff")
   @CheckRestaurantPolicy("viewOrders")
   @ApiOperation({ summary: "Get orders for a specific restaurant" })
   @ApiResponse({ status: 200, description: "Returns orders for the restaurant" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
   @ApiResponse({ status: 403, description: "Not your restaurant" })
   @ApiResponse({ status: 404, description: "Restaurant not found" })
   findOrders(@Param("id", ParseIntPipe) id: number) {
@@ -60,11 +62,14 @@ export class RestaurantsController {
     return this.orders.findByRestaurant(id);
   }
 
+  @ApiBearerAuth()
   @Post()
   @Roles("staff")
   @ApiOperation({ summary: "Create a new restaurant (staff only — onboarding is not self-serve)" })
   @ApiResponse({ status: 201, description: "Restaurant created successfully" })
   @ApiResponse({ status: 400, description: "Validation failed" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  @ApiResponse({ status: 403, description: "Staff role required" })
   @HttpCode(201)
   @Header("Cache-Control", "no-store")
   create(@Body() dto: CreateRestaurantDto, @Res({ passthrough: true }) res: Response) {
@@ -73,6 +78,7 @@ export class RestaurantsController {
     return restaurant;
   }
 
+  @ApiBearerAuth()
   @Post(":id/image")
   @Roles("restaurant", "staff")
   @CheckRestaurantPolicy("manage")
@@ -83,6 +89,7 @@ export class RestaurantsController {
   @ApiOperation({ summary: "Upload a photo for a restaurant" })
   @ApiResponse({ status: 201, description: "Image stored" })
   @ApiResponse({ status: 400, description: "Missing file field" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
   @ApiResponse({ status: 413, description: "File over 2 MB" })
   @ApiResponse({ status: 422, description: "Not an accepted image" })
   async uploadImage(

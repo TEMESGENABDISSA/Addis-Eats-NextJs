@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Patch, Delete, Param, Query, Body, HttpCode, HttpStatus, Header, Req, Res } from "@nestjs/common";
 import { ParseIntPipe } from "@nestjs/common";
-import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from "@nestjs/swagger";
 import { Response, Request } from "express";
 import { OrdersService } from "./orders.service";
 import { CreateOrderDto } from "./dto/create-order.dto";
@@ -11,6 +11,7 @@ import { CheckPolicy } from "../common/decorators/check-policy.decorator";
 import { Public } from "../common/decorators/public.decorator";
 
 @ApiTags("orders")
+@ApiBearerAuth()
 @Controller("orders")
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
@@ -18,6 +19,7 @@ export class OrdersController {
   @Get()
   @ApiOperation({ summary: "List orders with filtering, sorting, and pagination" })
   @ApiResponse({ status: 200, description: "Returns paginated list of orders" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
   findAll(@Query() query: FindOrdersQuery, @Req() req: Request) {
     const userId = (req as any).user?.id;
     const userRoles = (req as any).user?.roles;
@@ -28,6 +30,7 @@ export class OrdersController {
   @CheckPolicy("read")
   @ApiOperation({ summary: "Get an order by ID" })
   @ApiResponse({ status: 200, description: "Order found" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
   @ApiResponse({ status: 404, description: "Order not found" })
   findOne(@Param("id", ParseIntPipe) id: number) {
     return this.ordersService.findOne(id);
@@ -38,6 +41,8 @@ export class OrdersController {
   @CheckPolicy("updateStatus")
   @ApiOperation({ summary: "Update order status" })
   @ApiResponse({ status: 200, description: "Status updated successfully" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  @ApiResponse({ status: 403, description: "Not your role" })
   @ApiResponse({ status: 404, description: "Order not found" })
   @ApiResponse({ status: 409, description: "Invalid status transition" })
   async updateStatus(
@@ -52,6 +57,7 @@ export class OrdersController {
   @CheckPolicy("cancel")
   @ApiOperation({ summary: "Cancel an order" })
   @ApiResponse({ status: 204, description: "Order cancelled successfully" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
   @ApiResponse({ status: 404, description: "Order not found" })
   @HttpCode(HttpStatus.NO_CONTENT)
   cancel(@Param("id", ParseIntPipe) id: number): void {
@@ -63,6 +69,8 @@ export class OrdersController {
   @ApiOperation({ summary: "Place a new order" })
   @ApiResponse({ status: 201, description: "Order created successfully" })
   @ApiResponse({ status: 400, description: "Validation failed" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  @ApiResponse({ status: 403, description: "Not your role" })
   @HttpCode(201)
   @Header("Cache-Control", "no-store")
   async create(@Body() dto: CreateOrderDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {

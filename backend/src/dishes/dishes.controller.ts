@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Patch, Param, Query, Body, HttpCode, Header, Res, UploadedFile, UseInterceptors, BadRequestException, ForbiddenException, HttpStatus } from "@nestjs/common";
 import { ParseIntPipe, ParseFilePipe, MaxFileSizeValidator, FileTypeValidator } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { ApiTags, ApiOperation, ApiResponse, ApiConsumes } from "@nestjs/swagger";
+import { ApiTags, ApiOperation, ApiResponse, ApiConsumes, ApiBearerAuth } from "@nestjs/swagger";
 import { Response } from "express";
 import { DishesService } from "./dishes.service";
 import { CreateDishDto } from "./dto/create-dish.dto";
@@ -39,11 +39,13 @@ export class DishesController {
     return this.dishes.findOne(id);
   }
 
+  @ApiBearerAuth()
   @Post()
   @Roles("restaurant", "staff")
   @ApiOperation({ summary: "Create a dish on your own menu (restaurant) or any (staff)" })
   @ApiResponse({ status: 201, description: "Dish created successfully" })
   @ApiResponse({ status: 400, description: "Validation failed" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
   @ApiResponse({ status: 403, description: "Not your restaurant's menu" })
   @ApiResponse({ status: 404, description: "Restaurant not found" })
   @HttpCode(201)
@@ -60,17 +62,20 @@ export class DishesController {
     return dish;
   }
 
+  @ApiBearerAuth()
   @Patch(":id")
   @Roles("restaurant", "staff")
   @CheckDishPolicy("manage")
   @ApiOperation({ summary: "Update a dish (own restaurant or staff)" })
   @ApiResponse({ status: 200, description: "Dish updated" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
   @ApiResponse({ status: 403, description: "Not your restaurant's dish" })
   @ApiResponse({ status: 404, description: "Dish not found" })
   update(@Param("id", ParseIntPipe) id: number, @Body() dto: UpdateDishDto) {
     return this.dishes.update(id, dto);
   }
 
+  @ApiBearerAuth()
   @Post(":id/image")
   @Roles("restaurant", "staff")
   @CheckDishPolicy("manage")
@@ -81,6 +86,7 @@ export class DishesController {
   @ApiOperation({ summary: "Upload a photo for a dish" })
   @ApiResponse({ status: 201, description: "Image stored" })
   @ApiResponse({ status: 400, description: "Missing file field" })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
   @ApiResponse({ status: 413, description: "File over 2 MB" })
   @ApiResponse({ status: 422, description: "Not an accepted image" })
   async uploadImage(

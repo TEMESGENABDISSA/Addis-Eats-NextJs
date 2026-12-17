@@ -79,6 +79,9 @@ async function bootstrap() {
     .addTag("dishes", "Items on a restaurant menu")
     .addTag("orders", "Customer orders and their status")
     .addTag("auth", "Authentication endpoints")
+    .addTag("support", "Customer support messages and AI triage")
+    .addTag("health", "Liveness probe for load balancers")
+    .addTag("dev", "Development-only helpers")
     .addBearerAuth()
     .build();
 
