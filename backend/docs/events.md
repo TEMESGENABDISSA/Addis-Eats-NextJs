@@ -41,6 +41,7 @@ order over REST for anything else.
 | `order.status` | `order:{id}`, `restaurant:{rid}` | `{ orderId, status, restaurantId, at }` | Any order status transition |
 | `order.placed` | `restaurant:{rid}` | `{ orderId, restaurantId, area, totalSantim, at }` | A new order is created (kitchen feed) |
 | `order.cancelled` | `order:{id}`, `restaurant:{rid}` | `{ orderId, restaurantId, at }` | An order is cancelled |
+| `dish.updated` | `restaurant:{rid}` | `{ dishId, restaurantId, name, priceSantim, at }` | `PATCH /dishes/:id` saves a change — the kitchen's menu feed; never broadcast, never to customers |
 
 ## Contract rules
 

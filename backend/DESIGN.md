@@ -122,16 +122,16 @@ marked Public. Refusals list the codes the handler can actually produce.
 | /restaurants/:id | GET | Public | 200 Restaurant | 404 |
 | /restaurants/:id/dishes | GET | Public | 200 `Page<Dish>` | 404 |
 | /restaurants/:id/orders | GET | restaurant(owner), staff | 200 `Page<Order>` | 401, 403, 404 |
-| /restaurants | POST | Any user | 201 Restaurant | 400, 401 — **no role check, §7.5** |
+| /restaurants | POST | staff | 201 Restaurant | 400, 401, 403 |
 | /restaurants/:id/image | POST | restaurant(owner), staff | 201 Restaurant | 401, 403, 413, 422 |
 | /dishes | GET | Public | 200 `Page<Dish>` | 400 |
 | /dishes/:id | GET | Public | 200 Dish | 404 |
-| /dishes | POST | Any user | 201 Dish | 400, 401, 404 — **no role check, §7.6** |
+| /dishes | POST | restaurant(own menu), staff | 201 Dish | 400, 401, 403, 404 |
 | /dishes/:id | PATCH | restaurant(owner), staff + DishPolicy | 200 Dish | 400, 401, 403, 404 |
 | /dishes/:id/image | POST | restaurant(owner), staff | 201 Dish | 401, 403, 404, 413, 422 |
 | /orders | GET | Any user (filtered) | 200 `Page<Order>` | 401 |
 | /orders/:id | GET | Policy: read | 200 Order | 401, 404 |
-| /orders | POST | Any user | 201 Order | 400, 401 — **no role check, §7.6** |
+| /orders | POST | customer, staff | 201 Order | 400, 401, 403 |
 | /orders/:id/status | PATCH | courier(assigned), restaurant(owner), staff + policy + TRANSITIONS | 200 Order | 401, 403, 404, 409 |
 | /orders/:id | DELETE | Policy: cancel | 204 — | 401, 404, 409 |
 | /support-messages | POST | Any user | 201 Message | 400, 401 |
@@ -229,18 +229,15 @@ Type: **divergence** = code disagrees with this document;
 | 3 | ~~No check that line dishes belong to `order.restaurantId` — an order can span two kitchens~~ **fixed Day 72** — dish lookup is scoped to the order's restaurant | ~~divergence~~ | ~~72~~ | one validation pass closed rows 1–3 together |
 | 4 | ~~`GET /restaurants/:id/orders` has no `@Roles` — any authenticated user lists a restaurant's orders~~ **fixed Day 72** — `CheckRestaurantPolicy("viewOrders")`, restaurant owner + staff only | ~~gap (GAPS #2)~~ | ~~72~~ | the most visible hole is closed |
 | 5 | ~~`POST /auth/{login,refresh,logout}` return 201; token issuance is not resource creation — convention is 200~~ **fixed Day 72** — login/refresh 200, logout 204 | ~~divergence~~ | ~~72~~ | collection updated with the new codes |
-| 6 | `POST /restaurants` and `POST /dishes` have no role/policy check — any authenticated user (a customer!) can create restaurants and dishes | divergence | 73 | write access to the catalogue is wide open |
-| 7 | `POST /orders` accepts any role — couriers and staff can place orders as customers | divergence | 73 | same guard pass as #6 |
+| 6 | ~~`POST /restaurants` and `POST /dishes` have no role/policy check — any authenticated user (a customer!) can create restaurants and dishes~~ **fixed Day 73** — restaurants staff-only, dishes restaurant(own menu)/staff via `DishPolicy.canCreate` | ~~divergence~~ | ~~73~~ | catalogue write access is closed |
+| 7 | ~~`POST /orders` accepts any role — couriers and staff can place orders as customers~~ **fixed Day 73** — `@Roles("customer","staff")` | ~~divergence~~ | ~~73~~ | couriers and restaurants get 403 |
 | 8 | ~~No `PATCH /dishes/:id` — a restaurant cannot edit a price or description~~ **fixed Day 72** — `UpdateDishDto` + `CheckDishPolicy("manage")` | ~~gap~~ | ~~72~~ | pulled forward from Day 73; menu management is no longer create-only |
-| 9 | `SupportMessage` has no `userId` — submissions are anonymous; the ER diagram's `User─<SupportMessage` link is aspirational | divergence | 73 | cannot answer "who reported this"; schema decision for Module 5 |
+| 9 | `SupportMessage` has no `userId` — submissions are anonymous; the ER diagram's `User─<SupportMessage` link is aspirational | divergence | Module 5 | cannot answer "who reported this"; schema decision moves to GAPS.md |
 | 10 | ~~`GET /support-messages` returns `Message[]`, not `Page<Message>` — the only collection breaking the Day 56 standard~~ **fixed Day 72** — returns `Page<Message>` | ~~divergence~~ | ~~72~~ | every collection now returns the same shape |
-| 11 | Rate limits are per-process (in-memory throttler) | gap (GAPS #3) | 74 | accepted for single instance; document, do not fix |
-| 12 | Orphan sweep untested above ~50 files | gap (GAPS #5) | 74 | accepted; note in demo if asked |
-| 13 | No database — in-memory repositories | gap (GAPS #1) | — | Module 5 by design; not a Day 72–74 task |
 
-Day 72 closed rows 1–5, 8 and 10 (seven items, six commits — PATCH
-/dishes pulled forward from Day 73). What remains for Day 73 is rows
-6–7 (one guard-decorator pass over the catalogue/order create routes)
-and row 9 (a schema decision, not a code fix); rows 11–13 are accepted
-gaps. The status machine also moved from `ALLOWED_TRANSITIONS` to
-`orders/transitions.ts` with per-move roles and a 25-case spec.
+Day 72 closed rows 1–5, 8 and 10; Day 73 closed rows 6–7 after the
+authorisation matrix flagged them. Rows 9, 11–13 were reclassified as
+gaps and moved to `GAPS.md` — Section 7 now holds no open divergence.
+The status machine lives in `orders/transitions.ts` with per-move
+roles and a 25-case spec; order notifications are queued by
+`OrderEventsListener` consuming the same events the gateway pushes.

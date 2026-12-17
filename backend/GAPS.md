@@ -1,56 +1,53 @@
-# Known Gaps — Day 70
+# Known Gaps — rewritten Day 73
 
-Five entries, written before anyone asked. Each says what is missing,
-why, what it affects, and when it gets addressed.
+Six entries, each with a reason. Kinds: **scoped out** (a decision,
+not a debt), **known limitation** (accepted, documented), **found
+today** (real, unfixed), **considered and refused** (judgement).
 
-## 1. No database — in-memory repositories
+## Scoped out deliberately
 
-- **What**: all repositories are `Map`-backed classes behind interfaces;
-  every restart reseeds from constants.
-- **Why**: Module 4's scope was the API surface, not persistence.
-- **Affects**: data does not survive restarts; no real concurrency,
-  queries or transactions. `npm run seed` verifies a throwaway context —
-  the running API is seeded by the repository constructors themselves.
-- **When**: Module 5 replaces the implementations behind the same
-  interfaces; `src/seed/seed.ts` and every service stay unchanged.
+1. **No database.** In-memory repositories behind interfaces;
+   Module 5 replaces them. Data is lost on restart — by design this
+   far, and `npm run seed` is the recovery path.
+2. **No payments.** Order totals are computed and stored; nothing
+   charges a card or verifies a TeleBirr payment. `telebirrPhone` is
+   a string, not an instrument. Receipts and refunds do not exist.
 
-## 2. ~~`GET /restaurants/:id/orders` has no `@Roles`~~ — resolved Day 72
+## Known limitations
 
-- **What**: any authenticated user can list any restaurant's orders.
-- **Why**: flagged during the Day 69 collection build; the route predates
-  the policy guards and was never revisited.
-- **Affects**: order data (customer names, totals, statuses) is visible
-  to strangers who know a restaurant id — an enumeration-grade leak.
-- **Resolution**: `CheckRestaurantPolicy("viewOrders")` on the route —
-  the owning restaurant's account and staff only; everyone else gets
-  403. Covered by the collection's access-control folder.
+3. **Refresh-token revocation is per-user, not per-device.** One
+   refresh hash per user means logging out on a phone logs out the
+   laptop too. Per-device revocation needs a hash per session —
+   a schema decision for Module 5.
+4. **Rate-limit counters are in memory.** Three instances would give
+   three times the limit, and a restart resets every counter. Redis
+   storage is a Module 7 deployment concern.
+5. **`SupportMessage` has no `userId`.** Submissions are anonymous —
+   triage cannot answer "who reported this". The ER diagram's
+   `User─<SupportMessage` link is aspirational until the schema
+   decision lands in Module 5.
+6. **The orphan sweep is unverified above ~50 files.** The weekly
+   cron deletes uploads no order references; it has only ever run
+   against a handful of files because the local store makes volume
+   artificial. First real exposure is Module 7's storage move.
 
-## 3. Rate limits are per-process
+## Found today, unfixed
 
-- **What**: `ThrottlerGuard` keeps counters in memory.
-- **Why**: single-instance deployment assumption baked in on Day 63.
-- **Affects**: N instances give N× the configured limit; a restart resets
-  every counter (a brute-force window reopens on deploy).
-- **When**: accepted for the capstone; Redis-backed throttler storage is
-  a Module 7 deployment concern.
+7. **"Paginated" lists that are not.** `GET /restaurants/:id/orders`,
+   `GET /restaurants/:id/dishes` and `GET /dishes?restaurantId=` all
+   return the `Page<T>` shape but with `limit === total` — the query
+   parameters are accepted and ignored. Fine at seed volume; a real
+   restaurant with ten thousand orders would get all of them. The fix
+   is threading `PageQueryDto` through three service methods — left
+   for Module 5 where the repository layer gets real pagination
+   anyway.
 
-## 4. No integration tests between unit and HTTP layers
+## Considered and refused
 
-- **What**: Jest specs cover pure policies/services; the Postman
-  collection covers the whole app over HTTP. Nothing boots the app in
-  Jest with a test database.
-- **Why**: the pyramid's middle was always Module 6's job.
-- **Affects**: a service-level regression that HTTP tests are too slow
-  to catch cheaply would only surface in the collection run.
-- **When**: Module 6 (Days 86–90) builds exactly this layer.
-
-## 5. Orphan sweep has never run against volume
-
-- **What**: the weekly `@Cron` enqueues a sweep that deletes uploads no
-  order references; verified against a handful of files only.
-- **Why**: the in-memory/local store makes large-volume testing
-  artificial.
-- **Affects**: a bug in `list()`/reference-checking at scale would first
-  appear in production.
-- **When**: accepted; revisit when storage moves to a real volume in
-  Module 7.
+8. **Dish availability is not pushed to customers.** `dish.updated`
+   goes to the restaurant's room only. Pushing "this dish sold out"
+   to every customer watching a menu was considered on Day 73 and
+   refused: it is a broadcast to an unbounded audience for a fact
+   most customers do not need in real time — they see it on the next
+   menu fetch. If a "notify me" feature ever exists, it is a
+   subscription, not a broadcast.

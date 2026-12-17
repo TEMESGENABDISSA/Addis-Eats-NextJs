@@ -62,3 +62,38 @@ production check run with `NODE_ENV=production node dist/main` on :3002.
 - **HTTPS is assumed, not implemented** — TLS is Module 7 (reverse
   proxy + Let's Encrypt). Until then, Bearer tokens are readable on
   the path; do not deploy this API on plain HTTP anywhere real.
+
+## 2026-12-17  (Day 73 — re-run after the build week)
+
+Day 63's list re-run by `scripts/attack.mjs` against the API eleven days
+and ~50 commits later, plus three new attacks for the Day 72 routes.
+Everything executed live except attack 8, which is carried (it needs a
+production instance; the Swagger mount condition is unchanged).
+
+| # | Attack | Result | Note |
+|---|--------|--------|------|
+| 1 | Enumerate orders 1..200 as customer | pass | 11 x 200 = own total exactly, rest 404, zero 5xx |
+| 2 | `roles` in a registration body | pass | 400 — `forbidNonWhitelisted` still on |
+| 3 | Six wrong logins | pass | 401 then 429s — budget partly spent by setup, throttle still trips |
+| 4 | Oversized body | pass | 413 at the 100 KB parser cap |
+| 5 | DELETE a stranger's order | pass | 404 — existence hidden |
+| 6 | GET /orders, no token | pass | 401 |
+| 7 | Expired access token | pass | 401 |
+| 7b | `alg:"none"` forged staff token | pass | 401 — HS256 pinned |
+| 8 | /docs in production | carried | mount condition unchanged since Day 63 |
+| 9 | CORS preflight, evil origin | pass | no `Access-Control-Allow-Origin` |
+| 10 | Malformed JSON | pass | 400 in the standard error shape |
+| 11 | NoSQL probe on login | pass | 400 — non-string email rejected by DTO |
+| 12 | GET /restaurants x150 burst | pass | all 200, under the 600/min ceiling |
+| 13 | Restaurant edits another's dish | pass | 403 — dishes are public entities, so the refusal is honest (D2); deck expected 404, documented decision wins |
+| 14 | Mass assignment on PATCH /dishes/:id | pass | 400 — `restaurantId` is not in `UpdateDishDto` |
+| 15 | Enumerate /restaurants/:id/dishes 1..150 | pass | only 200/404, no 500s on a public route |
+
+Companion audit: `scripts/authz-matrix.mjs` — 57 route×role cells,
+0 FAIL. First run had one wrong *expectation* (order 3 belongs to both
+customer@ and courier@ — 200 is correct); the code was right.
+
+What the re-run actually caught: nothing in the controls themselves.
+The value was in the three new attacks — 13–15 exercise routes that did
+not exist on Day 63, and the matrix found the create-route holes before
+this script ran (DESIGN.md §7 rows 6–7, fixed same day).

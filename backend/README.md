@@ -52,8 +52,10 @@ Every seeded account uses password `password123`.
 ## Testing
 
 ```bash
-npm test          # Jest — policy/service unit specs
-npm run test:api  # Newman — the Postman collection, exit 0 on green
+npm test             # Jest — policy/service unit specs
+npm run test:api     # Newman — the Postman collection, exit 0 on green
+npm run test:matrix  # 57 route×role cells against the live API
+npm run test:attack  # Day 63's attack list + 3 new, re-run live
 ```
 
 `test:api` needs the API **and** Redis running. It uses
@@ -62,9 +64,12 @@ npm run test:api  # Newman — the Postman collection, exit 0 on green
 to the committed example otherwise. `TEST_PASSWORD` overrides the
 seed password for CI. Results land in `reports/api-tests.html`.
 
-Note: the suite deliberately trips the login throttle at the end, and
-throttle counters are in-memory — a second run within 15 minutes needs
-an API restart.
+The throttle is in-memory and keyed per route: the login budget is
+5/15 min **per script**. `test:matrix` spends 5 logins and
+`test:attack` spends ~10 on purpose — run them after `test:api`, or
+restart the API (`taskkill` the :3001 listener, `npm run start:dev`)
+between runs. A warm throttle shows up as unexpected 429s, not as a
+code regression.
 
 ## API documentation
 
