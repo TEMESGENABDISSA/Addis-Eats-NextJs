@@ -7,7 +7,7 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from "@nestjs/websockets";
-import { UsePipes, ValidationPipe } from "@nestjs/common";
+import { Logger, UsePipes, ValidationPipe } from "@nestjs/common";
 import { WsException } from "@nestjs/websockets";
 import { OnEvent } from "@nestjs/event-emitter";
 import { Server, Socket } from "socket.io";
@@ -17,6 +17,7 @@ import { WsAuthService } from "../common/ws/ws-auth.service";
 import { WatchOrderDto } from "./dto/watch-order.dto";
 import { ORDER_EVENTS } from "../common/events";
 import { Order } from "./order.types";
+import { env } from "../config/env";
 
 // The wire contract — documented in docs/events.md. An id plus a
 // timestamp: enough to update a badge or re-fetch. Never the whole order.
@@ -44,9 +45,8 @@ interface OrderCancelledPayload {
 function wsOrigin(): string {
   // The gateway's cors is a separate setting from main.ts — it does not
   // inherit Day 63's allow-list. Default-deny to the known frontend.
-  const configured =
-    process.env.WEB_ORIGIN ?? process.env.CORS_ORIGINS?.split(",")[0];
-  return configured ?? "http://localhost:3000";
+  const configured = env.WEB_ORIGIN || env.CORS_ORIGINS.split(",")[0]?.trim();
+  return configured || "http://localhost:3000";
 }
 
 @WebSocketGateway({
@@ -57,6 +57,7 @@ export class OrdersGateway
   implements OnGatewayConnection, OnGatewayDisconnect
 {
   @WebSocketServer() private readonly server!: Server;
+  private readonly logger = new Logger(OrdersGateway.name);
 
   constructor(
     private readonly orders: OrdersService,
@@ -85,7 +86,7 @@ export class OrdersGateway
   handleDisconnect(client: Socket): void {
     const user = client.data.user as AuthUser | undefined;
     // Rooms are server-side and die with the connection — nothing to clean.
-    console.log(
+    this.logger.log(
       `socket disconnected id=${client.id} user=${user?.id ?? "?"}`,
     );
   }

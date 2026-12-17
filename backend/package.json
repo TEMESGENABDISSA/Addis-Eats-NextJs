@@ -11,6 +11,7 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
     "test": "jest",
+    "seed": "npm run build && node dist/seed/seed.js",
     "score:triage": "npm run build && node scripts/score-triage.mjs",
     "test:api": "node scripts/run-api-tests.mjs"
   },
@@ -37,6 +38,7 @@
     "handlebars": "^4.7.8",
     "helmet": "^9.0.0",
     "ioredis": "^6.2.0",
+    "joi": "^18.3.2",
     "nestjs-pino": "^4.6.1",
     "nodemailer": "^6.9.16",
     "passport": "^0.7.0",

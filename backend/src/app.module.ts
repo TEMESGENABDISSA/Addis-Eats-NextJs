@@ -1,6 +1,6 @@
-import { Module, NestModule, MiddlewareConsumer } from "@nestjs/common";
+import { Module, NestModule, MiddlewareConsumer, ValidationPipe } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
-import { APP_GUARD, APP_INTERCEPTOR, APP_FILTER } from "@nestjs/core";
+import { APP_GUARD, APP_INTERCEPTOR, APP_FILTER, APP_PIPE } from "@nestjs/core";
 import { LoggerModule } from "nestjs-pino";
 import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
 import { ServeStaticModule } from "@nestjs/serve-static";
@@ -29,13 +29,14 @@ import { TimeoutInterceptor } from "./common/interceptors/timeout.interceptor";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
 import { HealthController } from "./health/health.controller";
 import { LoopLagMonitor } from "./common/loop-lag.monitor";
+import { env } from "./config/env";
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     LoggerModule.forRoot({
       pinoHttp: {
-        level: process.env.LOG_LEVEL ?? "info",
+        level: env.LOG_LEVEL,
         genReqId: (req) => req.headers["x-request-id"] as string,
         redact: {
           paths: [
@@ -48,7 +49,7 @@ import { LoopLagMonitor } from "./common/loop-lag.monitor";
           ],
           censor: "[redacted]",
         },
-        transport: process.env.NODE_ENV === "development"
+        transport: env.NODE_ENV === "development"
           ? { target: "pino-pretty" }
           : undefined,
       },
@@ -70,7 +71,7 @@ import { LoopLagMonitor } from "./common/loop-lag.monitor";
     // can inspect them — a queue that silently discards failures is
     // worse than the log line it replaced.
     BullModule.forRoot({
-      connection: { url: process.env.REDIS_URL ?? "redis://localhost:6379" },
+      connection: { url: env.REDIS_URL },
       defaultJobOptions: {
         attempts: 5,
         backoff: { type: "exponential", delay: 2_000 },
@@ -82,11 +83,11 @@ import { LoopLagMonitor } from "./common/loop-lag.monitor";
     // controller or a signed URL instead (Day 64).
     ServeStaticModule.forRoot(
       {
-        rootPath: resolve(process.env.UPLOAD_DIR ?? "uploads"),
+        rootPath: resolve(env.UPLOAD_DIR),
         serveRoot: "/static",
       },
       // Dev-only socket test harness — never shipped to production.
-      ...(process.env.NODE_ENV !== "production"
+      ...(env.NODE_ENV !== "production"
         ? [
             {
               rootPath: resolve("test-client"),
@@ -104,7 +105,7 @@ import { LoopLagMonitor } from "./common/loop-lag.monitor";
     JobsModule,
     // Dev-only: the blocking-route/worker-thread demonstration. Never in
     // production — a route that busy-loops is a self-inflicted outage.
-    ...(process.env.NODE_ENV !== "production" ? [DevModule] : []),
+    ...(env.NODE_ENV !== "production" ? [DevModule] : []),
   ],
   controllers: [HealthController],
   providers: [
@@ -121,6 +122,19 @@ import { LoopLagMonitor } from "./common/loop-lag.monitor";
     { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: TimeoutInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    // One strict pipe for the whole app — declared here so this block
+    // reads as the complete request pipeline.
+    {
+      provide: APP_PIPE,
+      useValue: new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+        transformOptions: { enableImplicitConversion: false },
+        stopAtFirstError: false,
+        disableErrorMessages: false,
+      }),
+    },
     LoopLagMonitor,
   ],
 })

@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { AI } from "./ai.interface";
 import { FakeAiService } from "./fake-ai.service";
 import { OpenAiService } from "./openai-ai.service";
+import { env } from "../config/env";
 
 @Module({
   providers: [
@@ -13,7 +14,7 @@ import { OpenAiService } from "./openai-ai.service";
     {
       provide: AI,
       useClass:
-        process.env.AI_PROVIDER === "openai" ? OpenAiService : FakeAiService,
+        env.AI_PROVIDER === "openai" ? OpenAiService : FakeAiService,
     },
   ],
   exports: [AI],

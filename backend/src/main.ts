@@ -1,9 +1,10 @@
 import { NestFactory } from "@nestjs/core";
 import { NestExpressApplication } from "@nestjs/platform-express";
-import { ValidationPipe, VersioningType } from "@nestjs/common";
+import { Logger, VersioningType } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
+import { env } from "./config/env";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -34,7 +35,7 @@ async function bootstrap() {
 
   // Behind a reverse proxy (Module 7), trust exactly one hop so req.ip
   // is the real client and not the proxy. Only set when deployed that way.
-  if (process.env.TRUST_PROXY) {
+  if (env.TRUST_PROXY) {
     app.set("trust proxy", 1);
   }
 
@@ -47,25 +48,10 @@ async function bootstrap() {
     defaultVersion: "1",
   });
 
-  // Enable global validation pipe
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      transformOptions: {
-        enableImplicitConversion: false,
-      },
-      stopAtFirstError: false,
-      disableErrorMessages: false,
-    }),
-  );
-
   // CORS: explicit origin list from configuration — never a wildcard on
   // an authenticated API. credentials stays true only because the list is
   // named; browsers refuse "*" + credentials by specification.
-  const corsOrigins = (process.env.CORS_ORIGINS ?? "http://localhost:3000")
-    .split(",")
+  const corsOrigins = env.CORS_ORIGINS.split(",")
     .map((o) => o.trim())
     .filter(Boolean);
 
@@ -99,22 +85,24 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
 
   // Serve Swagger only in non-production environments
-  if (process.env.NODE_ENV !== "production") {
+  if (env.NODE_ENV !== "production") {
     SwaggerModule.setup("docs", app, document, {
       swaggerOptions: { persistAuthorization: true },
     });
   }
 
   // Export OpenAPI spec if requested
-  if (process.env.EXPORT_OPENAPI) {
+  if (env.EXPORT_OPENAPI) {
     const fs = require("fs");
     fs.writeFileSync("openapi.json", JSON.stringify(document, null, 2));
     await app.close();
     return;
   }
 
-  const port = process.env.PORT ?? 3001;
+  const port = env.PORT;
   await app.listen(port);
-  console.log(`Application is running on: http://localhost:${port}`);
+  new Logger("Bootstrap").log(
+    `Application is running on: http://localhost:${port}`,
+  );
 }
 bootstrap();

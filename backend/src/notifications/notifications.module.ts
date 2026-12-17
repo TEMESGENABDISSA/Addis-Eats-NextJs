@@ -9,6 +9,7 @@ import { MAILER } from "./mailer.interface";
 import { ConsoleMailerService } from "./console-mailer.service";
 import { SmtpMailerService } from "./smtp-mailer.service";
 import { NotificationsService } from "./notifications.service";
+import { env } from "../config/env";
 
 @Module({
   imports: [UsersModule, DishesModule],
@@ -21,7 +22,7 @@ import { NotificationsService } from "./notifications.service";
     {
       provide: MAILER,
       useClass:
-        process.env.NODE_ENV === "production"
+        env.NODE_ENV === "production"
           ? SmtpMailerService
           : ConsoleMailerService,
     },
