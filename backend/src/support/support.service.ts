@@ -17,6 +17,7 @@ import {
   SUPPORT_MESSAGE_REPOSITORY,
 } from "./support.repository";
 import { CreateSupportMessageDto } from "./dto/create-support-message.dto";
+import { Page } from "../common/page";
 import { TriageResultDto } from "./triage-result.dto";
 
 // Both failure paths — not-JSON and invented-category — land here. A
@@ -73,8 +74,9 @@ export class SupportService {
     return saved;
   }
 
-  all(): SupportMessage[] {
-    return this.repo.all();
+  all(): Page<SupportMessage> {
+    const items = this.repo.all();
+    return { items, total: items.length, limit: items.length, offset: 0 };
   }
 
   // Entry point for the ai-queue worker: jobs carry an id, never the

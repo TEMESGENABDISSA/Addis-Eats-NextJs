@@ -1777,7 +1777,7 @@
           ]
         },
         {
-          "name": "Triage completes (polled, staff view)",
+          "name": "Triage completes (polled, staff view, Page shape)",
           "request": {
             "method": "GET",
             "header": [],
@@ -1815,8 +1815,9 @@
                 "exec": [
                   "const msgs = pm.response.json();",
                   "const id = Number(pm.environment.get(\"messageId\"));",
-                  "const m = msgs.find(x => x.id === id);",
+                  "const m = msgs.items.find(x => x.id === id);",
                   "pm.test(\"message is visible to staff\", () => pm.expect(m).to.not.be.undefined);",
+                  "pm.test(\"page shape\", () => pm.expect(msgs).to.have.all.keys(\"items\",\"total\",\"limit\",\"offset\"));",
                   "if (m && !m.category && Number(pm.environment.get(\"pollCount\")) < 15) {",
                   "  pm.execution.setNextRequest(pm.info.requestName);",
                   "  return;",
