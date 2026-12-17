@@ -1,5 +1,6 @@
 import { Injectable, Inject, UnprocessableEntityException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import { EventEmitter2 } from "@nestjs/event-emitter";
 import { Dish } from "./dish.types";
 import { DishNotFoundError, RestaurantNotFoundError } from "./dishes.errors";
 import { DishRepository, DISH_REPOSITORY } from "./dishes.repository";
@@ -10,6 +11,7 @@ import { Page } from "../common/page";
 import { STORAGE, StorageService } from "../storage/storage.interface";
 import { ImageService } from "../storage/image.service";
 import { detectImageMime } from "../storage/image-detection";
+import { DISH_EVENTS } from "../common/events";
 
 export interface DishView extends Dish {
   imageUrl: string | null;
@@ -23,6 +25,7 @@ export class DishesService {
     @Inject(RESTAURANT_REPOSITORY) private readonly restaurantRepo: RestaurantRepository,
     @Inject(STORAGE) private readonly storage: StorageService,
     private readonly images: ImageService,
+    private readonly events: EventEmitter2,
   ) {}
 
   private present(d: Dish): DishView {
@@ -91,7 +94,11 @@ export class DishesService {
     const patch = Object.fromEntries(
       Object.entries(dto).filter(([, v]) => v !== undefined),
     );
-    return this.present(this.dishRepo.save({ ...dish, ...patch }));
+    const saved = this.dishRepo.save({ ...dish, ...patch });
+    // A price or availability change is kitchen business — the gateway
+    // decides who hears it (the owning restaurant's room, nobody else).
+    this.events.emit(DISH_EVENTS.updated, saved);
+    return this.present(saved);
   }
 
   async setImage(id: number, file: Express.Multer.File): Promise<DishView> {

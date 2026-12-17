@@ -7,3 +7,10 @@ export const ORDER_EVENTS = {
   statusChanged: "order.status.changed",
   cancelled: "order.cancelled",
 } as const;
+
+// Dish facts worth telling the kitchen about. Only "updated" exists —
+// a dish is created rarely and its image is nobody's live feed (Day 73
+// table: price/unavailable changes push to the restaurant room only).
+export const DISH_EVENTS = {
+  updated: "dish.updated",
+} as const;

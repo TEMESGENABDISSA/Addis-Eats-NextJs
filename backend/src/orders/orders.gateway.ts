@@ -15,8 +15,9 @@ import { OrdersService } from "./orders.service";
 import { OrderPolicy, AuthUser } from "../common/policies/order.policy";
 import { WsAuthService } from "../common/ws/ws-auth.service";
 import { WatchOrderDto } from "./dto/watch-order.dto";
-import { ORDER_EVENTS } from "../common/events";
+import { ORDER_EVENTS, DISH_EVENTS } from "../common/events";
 import { Order } from "./order.types";
+import { Dish } from "../dishes/dish.types";
 import { env } from "../config/env";
 
 // The wire contract — documented in docs/events.md. An id plus a
@@ -39,6 +40,14 @@ interface OrderPlacedPayload {
 interface OrderCancelledPayload {
   orderId: number;
   restaurantId: number;
+  at: string;
+}
+
+interface DishUpdatedPayload {
+  dishId: number;
+  restaurantId: number;
+  name: string;
+  priceSantim: number;
   at: string;
 }
 
@@ -169,6 +178,24 @@ export class OrdersGateway
     this.server
       .to(`restaurant:${order.restaurantId}`)
       .emit("order.cancelled", payload);
+  }
+
+  // A menu change is the kitchen's business: it goes to that restaurant's
+  // room only — never broadcast, never to customers (Day 73's channel
+  // table). Rides the /orders namespace because that is where the
+  // restaurant room already lives; the kitchen tablet holds one socket.
+  @OnEvent(DISH_EVENTS.updated)
+  handleDishUpdated(dish: Dish): void {
+    const payload: DishUpdatedPayload = {
+      dishId: dish.id,
+      restaurantId: dish.restaurantId,
+      name: dish.name,
+      priceSantim: dish.priceSantim,
+      at: new Date().toISOString(),
+    };
+    this.server
+      .to(`restaurant:${dish.restaurantId}`)
+      .emit("dish.updated", payload);
   }
 
   private async findOrderOrThrow(id: number): Promise<Order> {
