@@ -78,6 +78,8 @@ code regression.
   writes `openapi.json` and exits
 - Conventions: `docs/api-standard.md`, `docs/events.md`,
   `docs/architecture.md`
+- Demo script: `demo.md` — eight steps, under ten minutes, every
+  command verified against a fresh clone
 
 ## Architecture
 
@@ -103,7 +105,8 @@ a restart. `src/config/env.ts` is the only file allowed to read
 
 ## Known gaps
 
-See `GAPS.md` — five honest entries: no database yet, one
-under-protected route (`GET /restaurants/:id/orders`), per-process rate
-limits, no integration-test middle layer, and an untested-at-volume
-orphan sweep.
+See `GAPS.md` — eight entries, each with a reason: no database yet,
+no payments, per-user (not per-device) refresh revocation, in-memory
+rate limits, anonymous support messages, pagination accepted but not
+threaded on three nested routes, an untested-at-volume orphan sweep,
+and one broadcast deliberately refused.

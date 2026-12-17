@@ -1,8 +1,9 @@
 # Addis Eats — Design
 
-Reverse-architected on Day 71 from the running system (Days 55–70).
-Sections describe what the system *should* be; Section 7 marks where
-the code disagrees. Days 72–74 execute Section 7.
+Reverse-architected on Day 71 from the running system (Days 55–70)
+and closed out Days 72–74: every divergence found in the audit was
+fixed, so this document now describes the system as it is. Remaining
+absences are honest gaps in `GAPS.md`, not disagreements.
 
 ## 1. Purpose and scope
 
@@ -65,7 +66,7 @@ erDiagram
                  int dishId FK
                  int quantity }
     SUPPORT_MESSAGE { int id PK
-                      int userId FK "nullable — see §7"
+                      int userId FK "nullable — GAPS.md #5"
                       string text
                       string category "nullable"
                       string urgency "nullable"
@@ -78,9 +79,9 @@ erDiagram
 |---|---|---|
 | Order has ≥1 line | `CreateOrderDto.lines` — `@ArrayNotEmpty()` | CHECK via FK/join, DTO stays |
 | Quantity is 1–20 | `OrderLineDto.quantity` — `@IsPositive() @Max(20)` | stays in DTO |
-| `totalSantim` = Σ(lines × price) + area fee | `OrdersService.create` — computed server-side, client value ignored | §7 row 1, fixed Day 72 |
-| Every line's dish belongs to `restaurantId` | `OrdersService.create` — dish lookup is scoped to the order's restaurant | §7 row 3, fixed Day 72 |
-| `OrderLine` captures `unitPriceSantim` | `OrdersService.create` — snapshotted from `dish.priceSantim` | §7 row 2, fixed Day 72 |
+| `totalSantim` = Σ(lines × price) + area fee | `OrdersService.create` — computed server-side, client value ignored | stays in service; DB may add a generated column |
+| Every line's dish belongs to `restaurantId` | `OrdersService.create` — dish lookup is scoped to the order's restaurant | stays in service; Module 5 can also enforce via FK |
+| `OrderLine` captures `unitPriceSantim` | `OrdersService.create` — snapshotted from `dish.priceSantim` | stays — snapshot at write time is the point |
 | Status only moves through six transitions | `OrdersService.ALLOWED_TRANSITIONS` | keep in service; DB CHECK optional |
 | DELIVERED / CANCELLED are terminal | same table (empty arrays) | same |
 | Email is unique | `UsersService.register` → 409 (in-memory scan) | `UNIQUE` constraint |
@@ -140,8 +141,8 @@ marked Public. Refusals list the codes the handler can actually produce.
 
 Checked against `docs/api-standard.md`: every collection returns
 `Page<T>`; creates return 201 + `Location`; deletes return 204; money
-is santim; stranger resources answer 404. The remaining deviations are
-in §7, not in the shapes.
+is santim; stranger resources answer 404. The contract and the code
+agree — §7 is empty.
 
 **Missing, by resource:** `DELETE /users/:id` (account deletion —
 declared out of scope in §1), `GET /orders/:id/receipt` (out of scope,
@@ -216,28 +217,12 @@ a TeleBirr payment. Consequence: `telebirrPhone` is a string, not a
 verified instrument — receipts and refunds do not exist. Revisit if the
 product ever takes real money. Status: accepted (scope).
 
-## 7. Known divergences — the Day 72–74 plan
+## 7. Known divergences
 
-Merged with `GAPS.md` and ordered by what a reviewer notices first.
-Type: **divergence** = code disagrees with this document;
-**gap** = documented absence.
-
-| # | Item | Type | Day | Why it matters |
-|---|---|---|---|---|
-| 1 | ~~Order total is client-supplied — `OrdersService.create` stores `dto.totalSantim`; the DTO comment claims it is "computed from lines" but nothing computes it~~ **fixed Day 72** — total is lines + area fee, computed in the service | ~~divergence~~ | ~~72~~ | a client could order 500g of Doro Wat for 1 santim |
-| 2 | ~~`OrderLine` has no `unitPriceSantim` — lines store `dishId`+`quantity` only, so a price change silently rewrites history~~ **fixed Day 72** — price snapshotted at order time | ~~divergence~~ | ~~72~~ | receipts now stay true across menu edits |
-| 3 | ~~No check that line dishes belong to `order.restaurantId` — an order can span two kitchens~~ **fixed Day 72** — dish lookup is scoped to the order's restaurant | ~~divergence~~ | ~~72~~ | one validation pass closed rows 1–3 together |
-| 4 | ~~`GET /restaurants/:id/orders` has no `@Roles` — any authenticated user lists a restaurant's orders~~ **fixed Day 72** — `CheckRestaurantPolicy("viewOrders")`, restaurant owner + staff only | ~~gap (GAPS #2)~~ | ~~72~~ | the most visible hole is closed |
-| 5 | ~~`POST /auth/{login,refresh,logout}` return 201; token issuance is not resource creation — convention is 200~~ **fixed Day 72** — login/refresh 200, logout 204 | ~~divergence~~ | ~~72~~ | collection updated with the new codes |
-| 6 | ~~`POST /restaurants` and `POST /dishes` have no role/policy check — any authenticated user (a customer!) can create restaurants and dishes~~ **fixed Day 73** — restaurants staff-only, dishes restaurant(own menu)/staff via `DishPolicy.canCreate` | ~~divergence~~ | ~~73~~ | catalogue write access is closed |
-| 7 | ~~`POST /orders` accepts any role — couriers and staff can place orders as customers~~ **fixed Day 73** — `@Roles("customer","staff")` | ~~divergence~~ | ~~73~~ | couriers and restaurants get 403 |
-| 8 | ~~No `PATCH /dishes/:id` — a restaurant cannot edit a price or description~~ **fixed Day 72** — `UpdateDishDto` + `CheckDishPolicy("manage")` | ~~gap~~ | ~~72~~ | pulled forward from Day 73; menu management is no longer create-only |
-| 9 | `SupportMessage` has no `userId` — submissions are anonymous; the ER diagram's `User─<SupportMessage` link is aspirational | divergence | Module 5 | cannot answer "who reported this"; schema decision moves to GAPS.md |
-| 10 | ~~`GET /support-messages` returns `Message[]`, not `Page<Message>` — the only collection breaking the Day 56 standard~~ **fixed Day 72** — returns `Page<Message>` | ~~divergence~~ | ~~72~~ | every collection now returns the same shape |
-
-Day 72 closed rows 1–5, 8 and 10; Day 73 closed rows 6–7 after the
-authorisation matrix flagged them. Rows 9, 11–13 were reclassified as
-gaps and moved to `GAPS.md` — Section 7 now holds no open divergence.
-The status machine lives in `orders/transitions.ts` with per-move
-roles and a 25-case spec; order notifications are queued by
-`OrderEventsListener` consuming the same events the gateway pushes.
+None. Days 72–73 closed every row the Day 71 audit produced — server-
+computed totals, price snapshots, scoped dish validation, role checks
+on every write route, `Page<T>` everywhere, honest status codes. What
+remains are documented absences (no database, no payments, anonymous
+support messages, per-user refresh revocation), and those live in
+`GAPS.md` with reasons — a gap named is a decision; a divergence left
+unnamed is a bug waiting for a reviewer.

@@ -42,6 +42,19 @@ today** (real, unfixed), **considered and refused** (judgement).
    for Module 5 where the repository layer gets real pagination
    anyway.
 
+## What I would change
+
+If I built this again I would put the database in during Week 11 rather
+than behind an interface for four more weeks — the in-memory stores
+made every test easy but hid the two places where "repository" was
+actually pretending to be a transaction. Second, I would give
+`SupportMessage` a `userId` on day one: retrofitting ownership onto an
+anonymous entity is harder than designing it in, and Module 5 now has
+to migrate data that was never attributable. Third, I would write the
+authorisation matrix before the routes, not after — the matrix found
+three holes that code review had walked past, which says the review
+was reading for style, not for access.
+
 ## Considered and refused
 
 8. **Dish availability is not pushed to customers.** `dish.updated`
