@@ -1,4 +1,4 @@
-import { Injectable, Inject } from "@nestjs/common";
+import { Injectable, Inject, BadRequestException } from "@nestjs/common";
 import { InjectQueue } from "@nestjs/bullmq";
 import { Queue } from "bullmq";
 import { InjectPinoLogger, PinoLogger } from "nestjs-pino";
@@ -11,6 +11,10 @@ import { EventEmitter2 } from "@nestjs/event-emitter";
 import { ORDER_EVENTS } from "../common/events";
 import { QUEUES, JOB_SCOPE } from "../common/queues";
 import { NotificationsService } from "../notifications/notifications.service";
+import {
+  DISH_REPOSITORY,
+  DishRepository,
+} from "../dishes/dishes.repository";
 
 // Status transition table - defines allowed state changes
 const ALLOWED_TRANSITIONS: Record<
@@ -32,6 +36,7 @@ export class OrdersService {
     private readonly events: EventEmitter2,
     @InjectQueue(QUEUES.notifications) private readonly queue: Queue,
     private readonly notifications: NotificationsService,
+    @Inject(DISH_REPOSITORY) private readonly dishRepo: DishRepository,
   ) {}
 
   findAll(q: FindOrdersQuery, userId?: number, userRoles?: string[]): Page<Order> {
@@ -105,11 +110,47 @@ export class OrdersService {
     };
   }
 
-  async create(orderData: Omit<Order, "id" | "status">): Promise<Order> {
+  async create(
+    orderData: Omit<Order, "id" | "status" | "totalSantim" | "lines"> & {
+      lines: { dishId: number; quantity: number }[];
+      totalSantim?: number;
+    },
+  ): Promise<Order> {
+    // The client never prices an order: every line must name a dish on
+    // THIS restaurant's menu, and the line captures the price at order
+    // time so a later menu change cannot rewrite history. The total is
+    // lines + the delivery fee for the area — computed here, not trusted.
+    const menu = new Map(
+      this.dishRepo
+        .all()
+        .filter((d) => d.restaurantId === orderData.restaurantId)
+        .map((d) => [d.id, d]),
+    );
+    const lines = orderData.lines.map((l) => {
+      const dish = menu.get(l.dishId);
+      if (!dish) {
+        throw new BadRequestException(
+          `Dish ${l.dishId} is not on restaurant ${orderData.restaurantId}'s menu`,
+        );
+      }
+      return {
+        dishId: dish.id,
+        quantity: l.quantity,
+        unitPriceSantim: dish.priceSantim,
+      };
+    });
+    const totalSantim =
+      lines.reduce(
+        (sum, l) => sum + (l.unitPriceSantim ?? 0) * l.quantity,
+        0,
+      ) + this.feesByArea()[orderData.area];
+
     const order: Order = {
       ...orderData,
       id: 0, // Will be assigned by repository
       status: "PENDING",
+      lines,
+      totalSantim,
     };
     const saved = this.repo.save(order);
     this.logger.info({ orderId: saved.id, area: saved.area }, "Order created");

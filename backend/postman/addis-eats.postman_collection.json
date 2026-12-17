@@ -383,7 +383,8 @@
                   "  pm.expect(b.items).to.be.an(\"array\").that.is.not.empty;",
                   "  pm.expect(b.items[0].priceSantim).to.be.a(\"number\");",
                   "});",
-                  "pm.environment.set(\"dishId\", b.items[0].id);"
+                  "pm.environment.set(\"dishId\", b.items[0].id);",
+                  "pm.environment.set(\"dishPriceSantim\", b.items[0].priceSantim);"
                 ]
               }
             }
@@ -505,7 +506,7 @@
       "description": "Happy path for the customer, then the refusals that belong to the order itself. orderId is captured, never hard-coded.",
       "item": [
         {
-          "name": "Place an order → 201, saves orderId",
+          "name": "Place an order → 201, server-computed total, saves orderId",
           "request": {
             "method": "POST",
             "header": [
@@ -543,10 +544,51 @@
                   "const b = pm.response.json();",
                   "pm.test(\"starts PENDING with santim total\", () => {",
                   "  pm.expect(b.status).to.eql(\"PENDING\");",
-                  "  pm.expect(b.totalSantim).to.eql(32000);",
+                  "  pm.expect(b.totalSantim).to.eql(Number(pm.environment.get(\"dishPriceSantim\")) + 4000); // dish price + Bole fee, computed server-side",
                   "  pm.expect(b.id).to.be.a(\"number\");",
                   "});",
                   "pm.environment.set(\"orderId\", b.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Order a dish from another restaurant → 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerName\": \"Collection Runner\",\n  \"area\": \"Bole\",\n  \"restaurantId\": {{restaurantId}},\n  \"lines\": [{ \"dishId\": 3, \"quantity\": 1 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"dish not on this menu is refused\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"standard error shape\", () => { const b=pm.response.json(); pm.expect(b).to.include.keys(\"statusCode\",\"message\",\"path\",\"requestId\"); });"
                 ]
               }
             }

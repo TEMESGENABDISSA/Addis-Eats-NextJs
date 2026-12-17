@@ -10,6 +10,7 @@ import { WsAuthService } from "../common/ws/ws-auth.service";
 import { OrderPolicy } from "../common/policies/order.policy";
 import { QUEUES } from "../common/queues";
 import { NotificationsModule } from "../notifications/notifications.module";
+import { DishesModule } from "../dishes/dishes.module";
 
 @Module({
   imports: [
@@ -27,6 +28,9 @@ import { NotificationsModule } from "../notifications/notifications.module";
     // notifications knows orders by payload, never by import.
     BullModule.registerQueue({ name: QUEUES.notifications }),
     NotificationsModule,
+    // DISH_REPOSITORY so create() can price lines against the same menu
+    // instance DishesService writes to — exported, never duplicated.
+    DishesModule,
   ],
   controllers: [OrdersController],
   providers: [

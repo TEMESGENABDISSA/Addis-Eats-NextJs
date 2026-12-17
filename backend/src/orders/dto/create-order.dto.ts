@@ -31,9 +31,11 @@ export class CreateOrderDto {
   @Min(1)
   restaurantId!: number;
 
-  /** Total amount in whole santim. 24000 is 240.00 ETB. Computed from lines; ignored if sent. */
+  /** Accepted for backward compatibility and ignored — the server computes
+   *  the total from dish prices and the area fee. 24000 is 240.00 ETB. */
+  @IsOptional()
   @IsSantim()
-  totalSantim!: number;
+  totalSantim?: number;
 
   /**
    * TeleBirr phone number in format 09xxxxxxxx or +2519xxxxxxxx.

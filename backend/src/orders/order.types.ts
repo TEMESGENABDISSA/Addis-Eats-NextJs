@@ -13,6 +13,9 @@ export type OrderStatus =
 export interface OrderLine {
   dishId: number;
   quantity: number;
+  /** Price captured at order time — history must not reprice when the
+   *  menu changes. Optional only because seed/historical rows predate it. */
+  unitPriceSantim?: number;
 }
 
 export interface Order {
