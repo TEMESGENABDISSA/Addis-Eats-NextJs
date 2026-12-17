@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { Restaurant } from "../../restaurants/restaurant.types";
 import { AuthUser } from "./order.policy";
 
-export type RestaurantAction = "manage";
+export type RestaurantAction = "manage" | "viewOrders";
 
 @Injectable()
 export class RestaurantPolicy {
@@ -11,7 +11,8 @@ export class RestaurantPolicy {
 
     switch (action) {
       case "manage":
-        // A restaurant manages only its own record
+      case "viewOrders":
+        // A restaurant account sees only its own record — orders included
         return (
           user.roles.includes("restaurant") &&
           user.restaurantId === restaurant.id

@@ -49,8 +49,11 @@ export class RestaurantsController {
   }
 
   @Get(":id/orders")
+  @Roles("restaurant", "staff")
+  @CheckRestaurantPolicy("viewOrders")
   @ApiOperation({ summary: "Get orders for a specific restaurant" })
   @ApiResponse({ status: 200, description: "Returns orders for the restaurant" })
+  @ApiResponse({ status: 403, description: "Not your restaurant" })
   @ApiResponse({ status: 404, description: "Restaurant not found" })
   findOrders(@Param("id", ParseIntPipe) id: number) {
     this.restaurants.findOne(id); // Validate parent exists

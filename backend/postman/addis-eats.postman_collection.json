@@ -1213,7 +1213,7 @@
           ]
         },
         {
-          "name": "Restaurant orders as customer → 200 (documents current scope)",
+          "name": "Restaurant orders as customer → 403",
           "request": {
             "method": "GET",
             "header": [],
@@ -1235,8 +1235,43 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"any authenticated user can currently list a restaurant's orders\", () => pm.response.to.have.status(200));",
-                  "pm.expect(pm.response.json().items).to.be.an(\"array\");"
+                  "pm.test(\"customers can no longer list a restaurant's orders\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff lists restaurant orders → 200 (control)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/restaurants/{{restaurantId}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "restaurants",
+                "{{restaurantId}}",
+                "orders"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": {
+                "token": "{{staffToken}}"
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"staff can list restaurant orders\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"page shape\", () => pm.expect(b).to.have.all.keys(\"items\",\"total\",\"limit\",\"offset\"));"
                 ]
               }
             }
