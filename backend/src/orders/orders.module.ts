@@ -5,6 +5,7 @@ import { BullModule } from "@nestjs/bullmq";
 import { OrdersController } from "./orders.controller";
 import { OrdersService } from "./orders.service";
 import { OrdersGateway } from "./orders.gateway";
+import { OrderEventsListener } from "./order-events.listener";
 import { InMemoryOrderRepository, ORDER_REPOSITORY } from "./order.repository";
 import { WsAuthService } from "../common/ws/ws-auth.service";
 import { OrderPolicy } from "../common/policies/order.policy";
@@ -23,9 +24,9 @@ import { DishesModule } from "../dishes/dishes.module";
         secret: config.getOrThrow("JWT_ACCESS_SECRET"),
       }),
     }),
-    // Producer side of the notifications queue. NotificationsModule is
-    // imported only for the queue-outage fallback send — acyclic:
-    // notifications knows orders by payload, never by import.
+    // BullModule.registerQueue + NotificationsModule feed
+    // OrderEventsListener — the queue side of the order events. The
+    // service itself imports neither: it emits facts only.
     BullModule.registerQueue({ name: QUEUES.notifications }),
     NotificationsModule,
     // DISH_REPOSITORY so create() can price lines against the same menu
@@ -36,6 +37,7 @@ import { DishesModule } from "../dishes/dishes.module";
   providers: [
     OrdersService,
     OrdersGateway,
+    OrderEventsListener,
     WsAuthService,
     OrderPolicy,
     {
