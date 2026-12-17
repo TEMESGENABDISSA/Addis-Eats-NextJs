@@ -29,8 +29,16 @@ export default function MenuPage() {
   const dishesToDisplay = searchResponse ? searchResponse.dishes : allDishes;
 
   return (
-    <div>
-      <h1 className="text-3xl font-bold mb-6">Our menu</h1>
+    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <header className="mb-8">
+        <h1 className="font-display text-4xl font-semibold tracking-tight text-ink-900">
+          Our menu
+        </h1>
+        <p className="mt-2 max-w-xl text-ink-500">
+          Every dish is cooked to order and served on fresh injera. Prices in
+          birr, delivery included across Addis Ababa.
+        </p>
+      </header>
       <SearchBox onFilteredDishes={handleFilteredDishes} allDishes={allDishes} />
       <FilterShell dishes={dishesToDisplay} onAllDishes={handleAllDishes}>
         <DishList dishes={dishesToDisplay} />

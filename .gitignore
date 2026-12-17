@@ -44,3 +44,6 @@ backend/.env
 *.tsbuildinfo
 next-env.d.ts
 dump.rdb
+
+# local dev server logs
+*.log

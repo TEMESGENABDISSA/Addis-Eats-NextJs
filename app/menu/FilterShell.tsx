@@ -22,15 +22,15 @@ export default function FilterShell({ children, dishes, onAllDishes }: FilterShe
 
   return (
     <div>
-      <div className="my-4 flex gap-2">
+      <div className="mb-6 flex flex-wrap gap-2">
         {categories.map((category) => (
           <button
             key={category}
             onClick={() => setSelectedCategory(category)}
-            className={`rounded px-3 py-1 text-sm ${
+            className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
               selectedCategory === category
-                ? "bg-orange-600 text-white"
-                : "bg-gray-200 text-black"
+                ? "bg-brand-600 text-white shadow-sm"
+                : "bg-white text-ink-700 ring-1 ring-cream-300 hover:bg-cream-100"
             }`}
           >
             {category}

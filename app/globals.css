@@ -1,26 +1,45 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  /* Addis Eats palette — warm cream, terracotta, deep ink */
+  --color-cream-50: #fdfaf6;
+  --color-cream-100: #faf5ee;
+  --color-cream-200: #f3e9dc;
+  --color-cream-300: #e9d9c5;
+
+  --color-ink-900: #1c1917;
+  --color-ink-700: #44403c;
+  --color-ink-500: #78716c;
+  --color-ink-400: #a8a29e;
+
+  --color-brand-50: #fdf1ec;
+  --color-brand-100: #f9ddd0;
+  --color-brand-200: #f2bfa5;
+  --color-brand-300: #e89c73;
+  --color-brand-400: #dd7345;
+  --color-brand-500: #c9502b;
+  --color-brand-600: #a93d20;
+  --color-brand-700: #872f1b;
+  --color-brand-800: #6b2717;
+
+  --color-gold-400: #e8a33d;
+  --color-gold-500: #d18f26;
+
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-cream-50);
+  color: var(--color-ink-900);
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: var(--color-brand-200);
+  color: var(--color-ink-900);
 }

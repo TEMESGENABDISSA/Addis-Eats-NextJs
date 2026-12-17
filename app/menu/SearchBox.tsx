@@ -48,33 +48,49 @@ export default function SearchBox({ onFilteredDishes, allDishes }: SearchBoxProp
   }, [data, debounced, onFilteredDishes]);
 
   return (
-    <div className="mb-6">
-      <input
-        type="text"
-        placeholder="Search dishes..."
-        value={term}
-        onChange={(e) => setTerm(e.target.value)}
-        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-      />
+    <div className="mb-8">
+      <div className="relative">
+        <svg
+          className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400"
+          fill="none"
+          viewBox="0 0 24 24"
+          strokeWidth={2}
+          stroke="currentColor"
+          aria-hidden
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"
+          />
+        </svg>
+        <input
+          type="text"
+          placeholder="Search dishes — try “doro” or “kitfo”…"
+          value={term}
+          onChange={(e) => setTerm(e.target.value)}
+          className="w-full rounded-full border-0 bg-white py-3 pl-11 pr-4 text-sm text-ink-900 shadow-sm ring-1 ring-cream-300 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
+        />
+      </div>
       {isLoading && (
-        <p className="text-sm text-gray-500 mt-1">Searching...</p>
+        <p className="mt-2 text-sm text-ink-400">Searching…</p>
       )}
       {data && data.totalPages > 1 && (
-        <div className="flex gap-2 mt-2">
+        <div className="mt-3 flex items-center gap-2 text-sm">
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page === 1}
-            className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
+            className="rounded-full bg-white px-4 py-1.5 font-medium text-ink-700 ring-1 ring-cream-300 transition-colors hover:bg-cream-100 disabled:opacity-40"
           >
             Previous
           </button>
-          <span className="px-3 py-1">
+          <span className="px-2 text-ink-500">
             Page {page} of {data.totalPages}
           </span>
           <button
             onClick={() => setPage((p) => Math.min(data.totalPages, p + 1))}
             disabled={page === data.totalPages}
-            className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
+            className="rounded-full bg-white px-4 py-1.5 font-medium text-ink-700 ring-1 ring-cream-300 transition-colors hover:bg-cream-100 disabled:opacity-40"
           >
             Next
           </button>

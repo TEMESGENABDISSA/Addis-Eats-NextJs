@@ -7,6 +7,11 @@ import { useCart } from "../providers";
 // Force dynamic: This route will read session cookies and live pricing
 export const dynamic = "force-dynamic";
 
+const inputClass =
+  "mt-1.5 w-full rounded-xl border-0 bg-cream-100 px-4 py-2.5 text-sm text-ink-900 ring-1 ring-cream-300 placeholder:text-ink-400 focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:opacity-60";
+const labelClass = "block text-sm font-medium text-ink-700";
+const errorClass = "mt-1.5 text-sm text-red-600";
+
 export default function CheckoutPage() {
   const { cart, clearCart } = useCart();
   const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -15,64 +20,57 @@ export default function CheckoutPage() {
 
   if (cart.length === 0) {
     return (
-      <div className="p-8">
-        <h1 className="text-3xl font-bold">Checkout</h1>
-        <p className="mt-2 text-gray-600">Your cart is empty.</p>
+      <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+        <h1 className="font-display text-4xl font-semibold tracking-tight text-ink-900">
+          Checkout
+        </h1>
+        <div className="mt-8 rounded-2xl border border-dashed border-cream-300 bg-white/60 px-6 py-16 text-center">
+          <p className="font-display text-xl font-semibold text-ink-700">
+            Nothing to check out
+          </p>
+          <p className="mt-2 text-sm text-ink-500">
+            Add a few dishes to your cart first.
+          </p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="p-8">
-      <h1 className="text-3xl font-bold">Checkout</h1>
-      
-      <div className="mt-6 grid gap-8 md:grid-cols-2">
-        {/* Order Summary */}
-        <div>
-          <h2 className="text-xl font-bold">Order Summary</h2>
-          <ul className="mt-4 space-y-2">
-            {cart.map((item) => (
-              <li key={item.id} className="flex justify-between border-b p-2">
-                <div>
-                  <span className="font-semibold">{item.name}</span>
-                  <span className="ml-2 text-gray-600">x{item.quantity}</span>
-                </div>
-                <span>{item.price * item.quantity} birr</span>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-4 border-t pt-4">
-            <p className="text-xl font-bold">Total: {total} birr</p>
-          </div>
-        </div>
+    <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
+      <h1 className="font-display text-4xl font-semibold tracking-tight text-ink-900">
+        Checkout
+      </h1>
 
-        {/* Checkout Form */}
-        <div>
-          <h2 className="text-xl font-bold">Delivery Details</h2>
-          <form action={formAction} className="mt-4 space-y-4">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
+        {/* Delivery form */}
+        <div className="rounded-2xl border border-cream-200 bg-white p-6 shadow-sm sm:p-8">
+          <h2 className="font-display text-xl font-semibold text-ink-900">
+            Delivery details
+          </h2>
+          <form action={formAction} className="mt-6 space-y-5">
             <input type="hidden" name="cartItems" value={JSON.stringify(cart)} />
-            
+
             <div>
-              <label htmlFor="name" className="block text-sm font-medium">
-                Name
+              <label htmlFor="name" className={labelClass}>
+                Full name
               </label>
               <input
                 id="name"
                 name="name"
                 type="text"
                 required
-                className="mt-1 w-full rounded border p-2"
+                placeholder="Abebe Kebede"
+                className={inputClass}
                 disabled={pending}
               />
               {state?.fieldErrors?.name && (
-                <p className="mt-1 text-sm text-red-600">
-                  {state.fieldErrors.name[0]}
-                </p>
+                <p className={errorClass}>{state.fieldErrors.name[0]}</p>
               )}
             </div>
 
             <div>
-              <label htmlFor="phone" className="block text-sm font-medium">
+              <label htmlFor="phone" className={labelClass}>
                 Phone
               </label>
               <input
@@ -81,55 +79,88 @@ export default function CheckoutPage() {
                 type="tel"
                 required
                 placeholder="09... or +2519..."
-                className="mt-1 w-full rounded border p-2"
+                className={inputClass}
                 disabled={pending}
               />
               {state?.fieldErrors?.phone && (
-                <p className="mt-1 text-sm text-red-600">
-                  {state.fieldErrors.phone[0]}
-                </p>
+                <p className={errorClass}>{state.fieldErrors.phone[0]}</p>
               )}
             </div>
 
             <div>
-              <label htmlFor="address" className="block text-sm font-medium">
-                Address
+              <label htmlFor="address" className={labelClass}>
+                Delivery address
               </label>
               <textarea
                 id="address"
                 name="address"
                 required
                 rows={3}
-                className="mt-1 w-full rounded border p-2"
+                placeholder="Building, road, landmark — Bole, Addis Ababa"
+                className={inputClass}
                 disabled={pending}
               />
               {state?.fieldErrors?.address && (
-                <p className="mt-1 text-sm text-red-600">
-                  {state.fieldErrors.address[0]}
-                </p>
+                <p className={errorClass}>{state.fieldErrors.address[0]}</p>
               )}
             </div>
 
             <button
               type="submit"
               disabled={pending}
-              className="w-full rounded bg-orange-600 px-4 py-2 text-white hover:bg-orange-700 disabled:bg-gray-400"
+              className="w-full rounded-full bg-brand-600 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-brand-700 disabled:bg-ink-400"
             >
-              {pending ? "Placing order..." : `Place Order (${total} birr)`}
+              {pending ? "Placing order…" : `Place order · ${total} birr`}
             </button>
 
             {state?.error && !state.fieldErrors && (
-              <p className="text-sm text-red-600">{state.error}</p>
+              <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 ring-1 ring-red-200">
+                {state.error}
+              </p>
             )}
 
             {state?.success && (
-              <div className="rounded bg-green-100 p-4 text-green-800">
-                <p className="font-bold">Order placed successfully!</p>
-                <p className="text-sm">Order ID: {state.order.id}</p>
+              <div className="rounded-2xl bg-emerald-50 px-5 py-4 ring-1 ring-emerald-200">
+                <p className="font-semibold text-emerald-800">
+                  Order placed successfully!
+                </p>
+                <p className="mt-1 text-sm text-emerald-700">
+                  Order ID: {state.order.id} — track it from your receipt.
+                </p>
               </div>
             )}
           </form>
         </div>
+
+        {/* Order summary */}
+        <aside className="h-fit rounded-2xl border border-cream-200 bg-white p-6 shadow-sm">
+          <h2 className="font-display text-xl font-semibold text-ink-900">
+            Order summary
+          </h2>
+          <ul className="mt-4 space-y-3">
+            {cart.map((item) => (
+              <li key={item.id} className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="text-ink-700">
+                  {item.name}{" "}
+                  <span className="text-ink-400">× {item.quantity}</span>
+                </span>
+                <span className="font-medium text-ink-900">
+                  {item.price * item.quantity} birr
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-5 flex justify-between border-t border-cream-200 pt-4">
+            <span className="font-semibold text-ink-900">Total</span>
+            <span className="font-display text-2xl font-semibold text-brand-600">
+              {total} birr
+            </span>
+          </div>
+          <p className="mt-4 text-xs leading-relaxed text-ink-400">
+            Pay with TeleBirr or cash on delivery. Your order goes to the
+            nearest partner kitchen as soon as you confirm.
+          </p>
+        </aside>
       </div>
     </div>
   );

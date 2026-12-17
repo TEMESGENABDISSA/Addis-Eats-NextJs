@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useCart } from "../providers";
 
 type AddToCartButtonProps = {
@@ -10,13 +11,24 @@ type AddToCartButtonProps = {
 
 export default function AddToCartButton({ id, name, price }: AddToCartButtonProps) {
   const { addToCart } = useCart();
+  const [added, setAdded] = useState(false);
+
+  const handleAdd = () => {
+    addToCart({ id, name, price });
+    setAdded(true);
+    setTimeout(() => setAdded(false), 1200);
+  };
 
   return (
     <button
-      onClick={() => addToCart({ id, name, price })}
-      className="ml-2 rounded bg-orange-600 px-3 py-1 text-sm text-white hover:bg-orange-700"
+      onClick={handleAdd}
+      className={`w-full rounded-full px-4 py-2.5 text-sm font-semibold transition-all ${
+        added
+          ? "bg-emerald-600 text-white"
+          : "bg-brand-600 text-white hover:bg-brand-700 active:scale-[0.98]"
+      }`}
     >
-      Add to cart
+      {added ? "Added ✓" : "Add to cart"}
     </button>
   );
 }
