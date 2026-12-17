@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Param, Query, Body, HttpCode, Header, Res, UploadedFile, UseInterceptors, BadRequestException, HttpStatus } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Param, Query, Body, HttpCode, Header, Res, UploadedFile, UseInterceptors, BadRequestException, ForbiddenException, HttpStatus } from "@nestjs/common";
 import { ParseIntPipe, ParseFilePipe, MaxFileSizeValidator, FileTypeValidator } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiTags, ApiOperation, ApiResponse, ApiConsumes } from "@nestjs/swagger";
@@ -9,11 +9,18 @@ import { UpdateDishDto } from "./dto/update-dish.dto";
 import { Public } from "../common/decorators/public.decorator";
 import { Roles } from "../common/decorators/roles.decorator";
 import { CheckDishPolicy } from "../common/decorators/check-dish-policy.decorator";
+import { DishPolicy } from "../common/policies/dish.policy";
+import { AuthUser } from "../common/policies/order.policy";
+import { Req } from "@nestjs/common";
+import { Request } from "express";
 
 @ApiTags("dishes")
 @Controller("dishes")
 export class DishesController {
-  constructor(private readonly dishes: DishesService) {}
+  constructor(
+    private readonly dishes: DishesService,
+    private readonly dishPolicy: DishPolicy,
+  ) {}
 
   @Public()
   @Get()
@@ -33,13 +40,21 @@ export class DishesController {
   }
 
   @Post()
-  @ApiOperation({ summary: "Create a new dish" })
+  @Roles("restaurant", "staff")
+  @ApiOperation({ summary: "Create a dish on your own menu (restaurant) or any (staff)" })
   @ApiResponse({ status: 201, description: "Dish created successfully" })
   @ApiResponse({ status: 400, description: "Validation failed" })
+  @ApiResponse({ status: 403, description: "Not your restaurant's menu" })
   @ApiResponse({ status: 404, description: "Restaurant not found" })
   @HttpCode(201)
   @Header("Cache-Control", "no-store")
-  create(@Body() dto: CreateDishDto, @Res({ passthrough: true }) res: Response) {
+  create(@Body() dto: CreateDishDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const user = (req as any).user as AuthUser;
+    // No :id for DishPolicyGuard to load — the policy is asked directly
+    // about the restaurantId in the body.
+    if (!this.dishPolicy.canCreate(user, dto.restaurantId)) {
+      throw new ForbiddenException("Cannot add dishes to another restaurant's menu");
+    }
     const dish = this.dishes.create(dto);
     res.header("Location", `/api/v1/dishes/${dish.id}`);
     return dish;

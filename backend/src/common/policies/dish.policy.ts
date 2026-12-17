@@ -22,4 +22,14 @@ export class DishPolicy {
       }
     }
   }
+
+  // POST /dishes has no :id for the guard to load — the ownership question
+  // is asked of the restaurantId in the body instead. Same rule as
+  // "manage": staff anywhere, a restaurant only on its own menu.
+  canCreate(user: AuthUser, restaurantId: number): boolean {
+    if (user.roles.includes("staff")) return true;
+    return (
+      user.roles.includes("restaurant") && user.restaurantId === restaurantId
+    );
+  }
 }

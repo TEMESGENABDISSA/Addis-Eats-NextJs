@@ -59,6 +59,7 @@ export class OrdersController {
   }
 
   @Post()
+  @Roles("customer", "staff")
   @ApiOperation({ summary: "Place a new order" })
   @ApiResponse({ status: 201, description: "Order created successfully" })
   @ApiResponse({ status: 400, description: "Validation failed" })

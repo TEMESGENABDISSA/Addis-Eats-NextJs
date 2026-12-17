@@ -23,7 +23,6 @@ import { OrderPolicy } from "./common/policies/order.policy";
 import { RestaurantPolicyGuard } from "./common/guards/restaurant-policy.guard";
 import { RestaurantPolicy } from "./common/policies/restaurant.policy";
 import { DishPolicyGuard } from "./common/guards/dish-policy.guard";
-import { DishPolicy } from "./common/policies/dish.policy";
 import { LoggingInterceptor } from "./common/interceptors/logging.interceptor";
 import { TimeoutInterceptor } from "./common/interceptors/timeout.interceptor";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter";
@@ -118,7 +117,6 @@ import { env } from "./config/env";
     { provide: APP_GUARD, useClass: DishPolicyGuard },
     OrderPolicy,
     RestaurantPolicy,
-    DishPolicy,
     { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
     { provide: APP_INTERCEPTOR, useClass: TimeoutInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

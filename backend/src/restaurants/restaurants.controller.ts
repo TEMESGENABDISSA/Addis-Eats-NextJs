@@ -61,7 +61,8 @@ export class RestaurantsController {
   }
 
   @Post()
-  @ApiOperation({ summary: "Create a new restaurant" })
+  @Roles("staff")
+  @ApiOperation({ summary: "Create a new restaurant (staff only — onboarding is not self-serve)" })
   @ApiResponse({ status: 201, description: "Restaurant created successfully" })
   @ApiResponse({ status: 400, description: "Validation failed" })
   @HttpCode(201)
